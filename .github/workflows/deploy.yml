@@ -1,0 +1,56 @@
+name: Deploy THUMBS
+on:
+  push:
+    branches: [main]
+concurrency:
+  group: thumbs-production
+  cancel-in-progress: false
+permissions:
+  contents: read
+  id-token: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      VITE_SIGNAL_URL: wss://aspib9ke6e.execute-api.us-east-2.amazonaws.com/play
+      FUNCTION: thumbs-Handler-ejRCTACgVC6c
+      APP: d1m5uo5gb2isr7
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+      - run: npm ci
+      - run: npm test
+      - run: npm run typecheck
+      - run: npm run build:server
+      - run: npm run build
+      - uses: aws-actions/configure-aws-credentials@v6.3.3
+        with:
+          role-to-assume: arn:aws:iam::710249944103:role/thumbs-main-deploy
+          aws-region: us-east-2
+      - name: Publish signaling server
+        run: |
+          (cd dist/server && zip -q ../server.zip aws.cjs)
+          aws lambda update-function-code --function-name "$FUNCTION" --zip-file fileb://dist/server.zip --query CodeSha256
+          aws lambda wait function-updated-v2 --function-name "$FUNCTION"
+      - name: Publish client and verify Amplify job
+        run: |
+          (cd apps/client/dist && zip -qr "$RUNNER_TEMP/client.zip" .)
+          branch=(--app-id "$APP" --branch-name play)
+          job=$(aws amplify create-deployment "${branch[@]}")
+          url=$(jq -r .zipUploadUrl <<< "$job")
+          echo "::add-mask::$url"
+          id=$(jq -r .jobId <<< "$job")
+          curl --silent --show-error --fail --upload-file "$RUNNER_TEMP/client.zip" "$url"
+          aws amplify start-deployment "${branch[@]}" --job-id "$id" --query jobSummary.jobId
+          for attempt in {1..60}; do
+            status=$(aws amplify get-job "${branch[@]}" --job-id "$id" --query job.summary.status --output text)
+            case "$status" in
+              SUCCEED) exit 0 ;;
+              FAILED|CANCELLED) exit 1 ;;
+            esac
+            sleep 5
+          done
+          exit 1

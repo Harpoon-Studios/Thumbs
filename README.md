@@ -55,6 +55,8 @@ The peers exchange a version and simulation checksum before starting at tick zer
 
 ## AWS deployment
 
+Pushes to `main` run [Deploy THUMBS](.github/workflows/deploy.yml) against the existing `thumbs` stack in `us-east-2`. GitHub Actions tests and builds both packages, assumes the `thumbs-main-deploy` role via OIDC, updates Lambda and publishes the [game](https://play.d1m5uo5gb2isr7.amplifyapp.com) to Amplify. Use the manual script below for infrastructure changes. If the stack is replaced, update the workflow resource IDs and role permissions.
+
 The deployment requires explicit approval for paid resources. Use AWS CLI v2, Python 3 and Node 22.18+ with dependencies installed. Confirm the intended profile with `aws sts get-caller-identity --profile PROFILE`.
 
 Create a Cloudflare Realtime TURN key. Store its token in the deployment region as a standard AWS Systems Manager SecureString named `/thumbs/cloudflare/turn-token`, using the default AWS-managed key. Keep the token out of source control and command arguments. The key ID is separate and can be passed to the deployment script.
