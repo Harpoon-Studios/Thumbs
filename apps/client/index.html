@@ -1,0 +1,173 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>THUMBS</title>
+<style>
+* { box-sizing:border-box; -webkit-user-select:none; user-select:none; -webkit-touch-callout:none }
+body { margin:auto; max-width:540px; height:100dvh; min-height:480px; padding:max(12px,env(safe-area-inset-top)) 14px max(14px,env(safe-area-inset-bottom)); display:flex; flex-direction:column; gap:10px; background:#101925; color:white; font:600 15px system-ui }
+body.menu > :not(nav) { display:none }
+nav { margin:auto; width:min(100%,340px); display:grid; gap:12px; text-align:center }
+nav strong { font-size:clamp(48px,16vw,78px); color:#ffad53; letter-spacing:-3px }
+nav small { margin-bottom:20px; font-size:16px }
+nav button { padding:16px }
+nav button:first-of-type { background:#ffad53; color:#101925 }
+header { gap:4px; }
+dialog { width:min(calc(100% - 48px),420px); overflow-y:auto; overflow-wrap:anywhere; border:2px solid #ffad53; border-radius:22px; padding:20px; background:#18283b; color:white }
+dialog::backdrop { background:#08121d33 }
+dialog { padding:14px; margin:0 auto; bottom:auto }
+dialog p { font-size:16px; margin:10px 0 }
+
+body:has(dialog[open]) #compare { display:none }
+dialog:is([data-focus="tap"],[data-focus="slam"]) #portrait {
+  width:42px; height:52px;
+}
+dialog:is([data-focus="tap"],[data-focus="slam"]) #thumb {
+  scale:.65; transform-origin:top left;
+}
+dialog:is([data-focus="tap"],[data-focus="slam"]) p { font-size:15px; margin:6px 0 }
+@media (max-height:680px) {
+  dialog { padding:10px }
+  dialog p { font-size:14px; margin:6px 0 }
+  #coach strong { font-size:19px }
+
+}
+dialog p { line-height:1.45 }
+dialog strong { color:#ffad53; font-size:23px }
+#playDemo { width:100%; margin-bottom:8px; color:#ffbd74 }
+dialog footer { display:flex; flex-wrap:wrap; justify-content:space-between; gap:12px }
+dialog button:last-child { background:#ffad53; color:#101925; flex:1 }
+#coach { display:flex; align-items:center; gap:16px }
+#thumb { width:58px; height:78px; border-radius:32px 32px 12px 12px; background:#ffad53; position:relative; transform:rotate(-10deg); box-shadow:inset -6px -5px #dc7637 }
+#thumb::before { content:""; position:absolute; inset:12px 12px auto; height:30px; border-radius:10px; background:#ffe2bc }
+#thumb::after { content:""; position:absolute; inset:24px 4px auto; height:25px; border-radius:5px 5px 13px 13px; background:#101925; box-shadow:0 -3px #683920 }
+#thumb b { position:absolute; bottom:9px; left:19px; width:20px; height:10px; background:#101925; border-radius:0 0 12px 12px; border-top:3px solid white }
+body[data-mode="3"]:has(#compare[data-move="intro"]) section button:nth-child(2),
+#compare[data-move="intro"] div+div { display:none }
+#compare[data-move="intro"] div:first-child { box-shadow:inset 0 0 0 2px #ffad53 }
+
+nav[hidden] { display:none }
+aside { text-align:center }
+aside input { width:100%; padding:10px }
+aside button { margin:4px }
+body[data-mode="2"] section { display:none }
+#skin { color:#ff913c }
+@media (max-width:380px) { header button,select { font-size:12px; padding:10px 5px } }
+header,section { display:flex; align-items:center; justify-content:space-between; gap:4px }
+strong { font-size:clamp(19px,6vw,30px); font-weight:1000; letter-spacing:-1px; font-style:italic }
+button,select { color:inherit; background:#263649; border:0; border-radius:12px; padding:12px 9px; font:inherit }
+.stage { position:relative; flex:1; min-height:0; overflow:hidden; border-radius:20px }
+#loading { position:absolute; inset:45% 0 auto; text-align:center }
+#confetti { position:fixed; pointer-events:none; z-index:3 }
+canvas { position:absolute; inset:0; width:100%; height:100% }
+main { display:flex; flex:1; min-height:0; flex-direction:column; gap:10px }
+output { text-align:center }
+.instructions { display:grid; gap:10px }
+#compare { display:flex; gap:8px; text-align:center; font-size:14px }
+#compare[hidden] { display:none }
+#compare div {
+  flex:1; min-width:0; display:grid; grid-template-columns:22px minmax(0,1fr); align-items:center;
+  column-gap:6px; background:#263649; padding:6px 8px; border-radius:10px;
+}
+#compare i { grid-row:span 2 }
+#compare span { font-size:12px; color:#d5dfeb }
+#compare[data-move="tap"] div:first-child, #compare[data-move="slam"] div:last-child {
+  box-shadow:inset 0 0 0 2px #ffad53; background:#3a302b
+}
+#compare b { display:block; color:#ffbd74 }
+#compare i { display:block; margin:0 auto; width:20px; height:44px; position:relative }
+#compare i em { content:""; position:absolute; inset:0 0 auto; height:20px; border-radius:50%; background:#ffad53; animation:press 1.8s infinite }
+#compare div+div i { background:linear-gradient(#ffad5380,#ffad5380) center / 3px 100% no-repeat }
+#compare div+div i em { animation:swipe 1.35s ease-in-out infinite }
+#compare div+div i::before {
+  content:""; position:absolute; top:0; left:6px; width:8px; height:8px;
+  border:1px solid #ffad53; border-radius:50%;
+}
+@keyframes press { 0%,100% { scale:.55; opacity:.4 } 20%,80% { scale:1; opacity:1 } }
+@keyframes swipe {
+  0%, 15% { transform:translateY(0); opacity:1 }
+  45%, 75% { transform:translateY(24px); opacity:1 }
+  90% { transform:translateY(24px); opacity:0 }
+  91%, 100% { transform:translateY(0); opacity:0 }
+}
+@media (prefers-reduced-motion:reduce) {
+  #compare i em { animation:none }
+  #compare div+div i em { transform:translateY(24px) }
+}
+body[data-mode="3"] .instructions {
+  position:absolute; inset:auto 10px 10px; z-index:1; pointer-events:none;
+  display:grid; grid-template-columns:minmax(0,1fr); overflow-wrap:anywhere; gap:4px; padding:10px 12px; border-radius:14px;
+  background:#101925e6; text-align:center;
+}
+@property --rainbow-angle { syntax:"<angle>"; inherits:false; initial-value:0deg }
+body[data-mode="3"] .instructions.celebrating {
+  border:3px solid transparent;
+  background:linear-gradient(#101925,#101925) padding-box,
+    conic-gradient(from var(--rainbow-angle),#ff5470,#ffad53,#ffec67,#59efbc,#55bfff,#c284ff,#ff5470) border-box;
+  animation:rainbow 1.1s linear infinite;
+}
+@keyframes rainbow { to { --rainbow-angle:360deg } }
+@media (prefers-reduced-motion:reduce) {
+  body[data-mode="3"] .instructions.celebrating { animation:none }
+}
+#goal { width:100%; height:9px; border:0; border-radius:8px; overflow:hidden; background:#34465a; accent-color:#ffad53 }
+#goal::-webkit-progress-bar { background:#34465a }
+#goal::-webkit-progress-value { background:#ffad53 }
+#goal::-moz-progress-bar { background:#ffad53 }
+body[data-mode="3"] #compare { margin-top:5px }
+@media (max-width:380px), (max-height:580px) {
+  body[data-mode="3"] .instructions { inset:auto 6px 6px; padding:6px; gap:2px }
+  #compare div { padding:4px; column-gap:4px }
+  #compare b { font-size:12px }
+  #compare span { font-size:11px }
+  dialog footer { gap:6px }
+  dialog button { font-size:13px; padding:10px 6px }
+}
+body[data-mode="3"] output { color:#ffbd74; font-size:16px; line-height:1.3 }
+body:has(dialog[open]) .instructions { display:none }
+small { text-align:center; color:#c4d2e3 }
+section button { flex:1; font-size:13px }
+section button:nth-child(-n+2) { color:#ffbd74 }
+section button:nth-child(n+3) { color:#79e5de }
+main,section button { touch-action:none }
+
+@media (pointer:coarse) { body[data-mode="0"] section, body[data-mode="3"] section { display:none } }
+</style>
+<nav aria-label="Main menu" hidden>
+<strong>THUMBS</strong>
+<small>First to 10 seconds on the mat wins.</small>
+<button data-mode="3">Tutorial</button>
+<button data-mode="0">Practice AI</button>
+<button data-mode="1">Local 2P</button>
+<button data-mode="2">Invite a Friend</button>
+</nav>
+<header><strong>THUMBS</strong><button id="skin" hidden aria-label="Change thumb color">Skin</button><button id="menu">Menu</button><button id="restart">Restart</button></header>
+<aside hidden>
+<button id="join">Join Match</button>
+<button id="share" hidden>Share Link</button>
+<button id="copy" hidden>Copy Link</button>
+<input hidden readonly aria-label="Invite link">
+</aside>
+<main>
+<div class="stage"><canvas aria-label="Thumb wrestling arena"></canvas><span id="loading" role="status">Loading arena…</span><div class="instructions"><output aria-live="polite"></output>
+<small>Hold to tap · Swipe down to slam · Tap 4× to escape</small>
+<progress id="goal" max="1" value="0" aria-label="Lesson progress" hidden></progress>
+<div id="compare" hidden>
+<div><i aria-hidden="true"><em></em></i><b>Tap · Score</b><span>Hold still</span></div>
+<div><i aria-hidden="true"><em></em></i><b>Slam · Pin</b><span>Swipe down and hold</span></div>
+</div>
+</div></div>
+</main>
+<section>
+<button data-slot="0">Tap Z</button><button data-slot="0">Slam X</button>
+<button data-slot="1">Tap N</button><button data-slot="1">Slam M</button>
+</section>
+<dialog aria-labelledby="speaker" aria-describedby="speech">
+<div id="coach"><div id="portrait" aria-hidden="true"><div id="thumb"><b></b></div></div><strong id="speaker">Mack the Knuckle</strong></div>
+<p id="speech" aria-live="polite"></p>
+<button id="playDemo" hidden>Play moving demo</button>
+<footer><button id="skipTalk">Skip dialogue</button><button id="nextTalk" autofocus>Next</button></footer>
+</dialog>
+<canvas id="confetti" hidden aria-hidden="true"></canvas>
+<script type="module" src="./main.ts"></script>
+</html>

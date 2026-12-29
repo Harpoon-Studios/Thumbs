@@ -1,0 +1,1 @@
+{"type":"module","name":"@thumbs/client","private":true,"dependencies":{"@thumbs/simulation":"*","@types/three":"^0.179.0","three":"^0.179.1"}}
