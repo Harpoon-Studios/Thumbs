@@ -34,7 +34,15 @@ jobs:
         run: |
           (cd dist/server && zip -q ../server.zip aws.cjs)
           aws lambda update-function-code --function-name "$FUNCTION" --zip-file fileb://dist/server.zip --query CodeSha256
-          aws lambda wait function-updated-v2 --function-name "$FUNCTION"
+          for attempt in {1..60}; do
+            status=$(aws lambda get-function-configuration --function-name "$FUNCTION" --query LastUpdateStatus --output text)
+            case "$status" in
+              Successful) exit 0 ;;
+              Failed) exit 1 ;;
+            esac
+            sleep 5
+          done
+          exit 1
       - name: Publish client and verify Amplify job
         run: |
           (cd apps/client/dist && zip -qr "$RUNNER_TEMP/client.zip" .)
