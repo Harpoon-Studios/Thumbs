@@ -198,18 +198,19 @@ export async function arena(hud: HTMLCanvasElement) {
       const side = i ? 1 : -1;
 
       const winner = state.result === (i ? 'p2' : 'p1');
+      const pose = p.action === 'slam' ? 'tap' : p.action;
       const clipName = finished ? (winner ? 'Victory' : 'Defeat') : ({
-        tapping:'Tap',tap:'Tap',slamming:'Slam',locked:'Locked',slam:'Locked',
+        tapping:'Tap',tap:'Tap',slamming:'Slam',locked:'Locked',
         pinned:'Struggle',pinning:'Pin',clash:'Rebound',lifting:'Rebound',reset:'Rebound',raised:'Idle'
-      })[p.action];
+      })[pose];
       const clip = asset.animations.find(c => c.name === clipName)!;
       const action = mixer.clipAction(clip);
       mixer.stopAllAction();
       action.play();
-      const frame = p.action === 'tap' ? config.tap : p.action === 'tapping' ? config.tap-p.remaining :
+      const frame = pose === 'tap' ? config.tap : pose === 'tapping' ? config.tap-p.remaining :
         p.action === 'slamming' ? config.slam-p.remaining : p.action === 'clash' ? config.clash-p.remaining : tick;
       action.time = Math.min(frame/config.hz,clip.duration-.0001);
-      if (!['tap','tapping','slamming','clash'].includes(p.action)) action.time = (tick/config.hz)%clip.duration;
+      if (!['tap','tapping','slamming','clash'].includes(pose)) action.time = (tick/config.hz)%clip.duration;
       if (resultStart !== undefined) {
         action.weight = 1;
         action.time = ((now-resultStart)/1000)%clip.duration;

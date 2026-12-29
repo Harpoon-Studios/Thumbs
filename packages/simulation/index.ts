@@ -51,9 +51,12 @@ function advance(p: Player, input: Input) {
   switch (p.action) {
     case 'tapping':
     case 'tap':
-      if (!(held & TAP) || (released & TAP)) enter(p, 'lifting', config.lift);
+    case 'slam': {
+      const button = p.action === 'slam' ? SLAM : TAP;
+      if (!(held & button) || (released & button)) enter(p, 'lifting', config.lift);
       else if (p.action === 'tapping' && --p.remaining === 0) enter(p, 'tap');
       break;
+    }
     case 'slamming':
       p.queued ||= !(held & SLAM) || !!(released & SLAM);
       if (--p.remaining === 0) return true;
@@ -64,9 +67,6 @@ function advance(p: Player, input: Input) {
         if (p.queued) enter(p, 'lifting', config.lift);
         else enter(p, 'slam');
       }
-      break;
-    case 'slam':
-      if (!(held & SLAM) || (released & SLAM)) enter(p, 'lifting', config.lift);
       break;
     case 'pinned':
       if (pressed) p.escape++;
