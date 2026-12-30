@@ -1,5 +1,6 @@
 import { tutorial, tutorialSpeed, demonstration } from './tutorial';
 import { Online } from './online';
+import { colors } from './skins';
 import { arena } from './arena';
 import { practiceOpponent } from './practice';
 import { config, initial, step, TAP, SLAM, type Pair } from '@thumbs/simulation';
@@ -33,27 +34,70 @@ const restartButton = document.querySelector<HTMLButtonElement>('#restart')!;
 const invited = () => new URLSearchParams(location.hash.slice(1)).has('room');
 let connectionStatus = '';
 let inputTick = 0;
+const continueButton = document.querySelector<HTMLButtonElement>('#continue')!;
+const match = document.querySelector<HTMLElement>('#match')!;
+const pickers = document.querySelectorAll<HTMLButtonElement>('#skins button');
+const ready = document.querySelector<HTMLButtonElement>('#ready')!;
+const reject = document.querySelector<HTMLButtonElement>('#reject')!;
+const skins = [0, 1];
+
+continueButton.onclick = () => {
+  continueButton.hidden = true;
+  match.hidden = false;
+};
+
+function lobby() {
+  clear();
+  inputTick = 0;
+  state = initial();
+  history.length = 0;
+  practice = practiceOpponent();
+  match.hidden = false;
+  panel.hidden = mode !== 2 || !!online?.paired;
+  if (online) skins[1-online.slot] = 1-online.slot;
+}
+
+function start() {
+  clear();
+  match.hidden = panel.hidden = true;
+}
+
+pickers.forEach((button, i) => {
+  button.onclick = () => {
+    if (match.hidden || state.result || online?.locked) return;
+    const slot = online?.slot ?? i;
+    skins[slot] = (skins[slot] + 1) % colors.length;
+  };
+});
+ready.onclick = () => {
+  if (state.result) {
+    if (online) online.rematch(true);
+    else lobby();
+  } else if (online) online.choose(skins[online.slot]);
+  else start();
+};
+reject.onclick = () => online?.rematch(false);
+
 function connect() {
   online?.close(false);
   join.hidden = true;
   online = new Online(message => {
     connectionStatus = message;
     panel.hidden = false;
+    if (online && !online.active && !state.result) match.hidden = false;
     if (online && !online.active && !message.includes('Connecting') && !message.includes('Waiting')) {
       join.textContent = 'Rejoin';
       join.hidden = false;
     }
   }, () => {
-    panel.hidden = true;
-    clear();
-    state = initial();
-    inputTick = 0;
+    skins[1-online!.slot] = online!.remoteSkin!;
+    start();
   }, url => {
     link.value = url;
     share.hidden = !navigator.share;
     copy.hidden = false;
     if (!navigator.clipboard) link.hidden = false;
-  });
+  }, lobby);
 }
 join.onclick = connect;
 share.onclick = () => navigator.share({title:'THUMBS',url:link.value}).catch(()=>{});
@@ -175,6 +219,9 @@ function restart() {
   share.hidden = copy.hidden = link.hidden = true;
   copy.textContent = 'Copy Link';
   restartButton.hidden = !!guide || !panel.hidden;
+  continueButton.hidden = true;
+  match.hidden = !!guide;
+  if (guide || mode === 0) skins[1] = 1;
   menuButton.textContent = guide ? 'Skip' : panel.hidden ? 'Menu' : 'Leave';
   clear();
   state = initial();
@@ -225,7 +272,7 @@ document.onvisibilitychange = clear;
 window.onpagehide = clear;
 
 function key(event: KeyboardEvent) {
-  if (!menu.hidden || !render || narrator.open || celebration) return;
+  if (state.result || !match.hidden || !menu.hidden || !render || narrator.open || celebration) return;
   const index = ['KeyZ','KeyX','KeyN','KeyM'].indexOf(event.code);
   if (index === 1 && guide?.lesson === 1) return;
   if (index < 0 || (index > 1 && mode !== 1) || event.metaKey || event.ctrlKey) return;
@@ -241,7 +288,11 @@ document.querySelectorAll<HTMLElement>('main, section button').forEach(button =>
   }, { passive: false });
   button.oncontextmenu = e => e.preventDefault();
   button.onpointerdown = e => {
-    if (!render || celebration || e.button !== 0) return;
+    if (!match.hidden || !render || celebration || e.button !== 0) return;
+    if (state.result) {
+      if (!continueButton.hidden && button.tagName === 'MAIN') continueButton.click();
+      return;
+    }
     if (c.start(e.pointerId, e.clientX, e.clientY, inputTick, button.textContent!.startsWith('Slam'))) {
       button.setPointerCapture(e.pointerId);
     }
@@ -278,7 +329,7 @@ function draw() {
     const frame = !playMotion ? clip.pose : Math.floor(seconds * config.hz * .5) % clip.frames.length;
     render(clip.frames[frame], { animate: playMotion, footer: narrator.offsetHeight });
   } else {
-    render(state, narrator.open ? { animate: !reducedMotion.matches, footer: 0 } : undefined, online?.slot);
+    render(state, narrator.open ? { animate: !reducedMotion.matches, footer: 0 } : undefined, online?.slot, skins);
   }
   const labels: string[] = [];
   const lesson = celebration?.lesson ?? guide?.lesson;
@@ -333,11 +384,43 @@ function draw() {
     matchStart === undefined ? undefined : ((now - matchStart) / 1000) % burstPeriod;
   confettiCanvas.hidden = reducedMotion.matches || burst === undefined || burst >= 1.25;
   if (!confettiCanvas.hidden && burst !== undefined) confetti(burst);
-  const message = celebration ? celebration.final ? 'Tutorial complete!' : `Lesson ${celebration.lesson} complete!` : guide ? `${guide.lesson}/4 · ${guide.prompt()}` : mode === 2 && !online?.active ? connectionStatus :
+  if (!guide && state.result && match.hidden && continueButton.hidden) {
+    continueButton.hidden = false;
+    clear();
+    restartButton.hidden = true;
+  }
+  if (!match.hidden) {
+    const result = state.result;
+    const offer = online?.offer;
+    const paired = !!online?.paired;
+    if (paired || result) panel.hidden = true;
+    document.querySelector<HTMLElement>('#skins')!.hidden = !!result;
+    pickers.forEach((button, i) => {
+      const slot = online?.slot ?? i;
+      button.hidden = i === 1 && mode !== 1;
+      button.disabled = !!online?.locked;
+      button.style.color = '#'+colors[skins[slot]].toString(16).padStart(6,'0');
+      const label = mode === 1 ? `P${i+1} Skin` : 'Skin';
+      if (button.textContent !== label) button.textContent = label;
+    });
+    reject.hidden = !result || offer !== 'received' || !paired;
+    ready.hidden = mode === 2 && !paired || offer === 'declined';
+    ready.disabled = !render || (result ? offer === 'sent' : !!online?.locked);
+    const label = result ? offer === 'received' ? 'Accept rematch' : 'Rematch' : online?.locked ? 'Ready ✓' : 'Ready';
+    if (ready.textContent !== label) ready.textContent = label;
+    restartButton.hidden = true;
+  } else if (!guide && mode !== 2 && !state.result) restartButton.hidden = false;
+  const waiting = online?.locked ? 'Waiting for opponent to ready up' : online?.remoteSkin !== undefined ? 'Opponent ready' : 'Choose your skin';
+  const outcome = state.result === 'draw' ? 'Draw' : state.result?.toUpperCase() + ' wins';
+  const response = online?.offer === 'sent' ? 'Rematch offered' : online?.offer === 'received' ? 'Opponent offered a rematch' :
+    online?.offer === 'declined' ? 'Rematch declined' : '';
+  const message = !match.hidden && state.result ? [outcome, online && !online.paired ? connectionStatus : response].filter(Boolean).join(' · ') :
+    !match.hidden && (mode !== 2 || online?.paired) ? waiting : celebration ? celebration.final ? 'Tutorial complete!' : `Lesson ${celebration.lesson} complete!` : guide ? `${guide.lesson}/4 · ${guide.prompt()}` : mode === 2 && !online?.active ? connectionStatus :
     state.result ? state.result === 'draw' ? 'Draw' : state.result.toUpperCase() + ' wins'
     : online ? online.summary + ' · ' + labels.join(' / ') : labels.join('   /   ');
   const hint = document.querySelector('main small')!;
   const tip = celebration ? celebration.final ? 'You won the match!' : celebration.lesson === 3 ? 'You broke free!' : '2.00 / 2 s' : guide && guide.lesson < 3 ? guide.progress() : guide ? guide.lesson === 3 ? 'Four fresh taps to escape.' : 'First to 10 seconds total wins.' : 'Hold to tap · Swipe down to slam · Tap 4× to escape';
+  hint.hidden = !continueButton.hidden;
   if (hint.textContent !== tip) hint.textContent = tip;
   if (status.textContent !== message) status.textContent = message;
 }
@@ -354,12 +437,13 @@ function frame(now: number) {
       introduceLesson();
     }
   }
-  if (render && menu.hidden && !celebration && !narrator.open && !document.hidden && (!state.result || online?.active)) {
+  if (online?.remoteSkin !== undefined && !state.result) skins[1-online.slot] = online.remoteSkin;
+  if (render && menu.hidden && match.hidden && !celebration && !narrator.open && !document.hidden && !state.result) {
     if (now-last > 250) clear();
     else elapsed += Math.max(0, now-last);
     const tickDuration = () => 1000/config.hz / (guide && guide.lesson !== 4 ? tutorialSpeed(state) : 1);
     let duration = tickDuration();
-    while (elapsed >= duration && (!state.result || online?.active)) {
+    while (elapsed >= duration && !state.result) {
       inputTick++;
       if (mode === 2) {
         if (online?.active) state = online.update(()=>controls[0].sample()) ?? state;

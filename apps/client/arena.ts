@@ -1,3 +1,4 @@
+import { colors } from './skins';
 import * as T from 'three';
 import { clone } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
@@ -109,19 +110,7 @@ export async function arena(hud: HTMLCanvasElement) {
     return {model,shadow,mixer};
   });
 
-  const colors = [0xff913c, 0xea3971, 0x9982ff, 0xe6bb32];
-  let skin = 0;
-  const picker = document.querySelector<HTMLButtonElement>('#skin')!;
-  picker.hidden = false;
-  picker.addEventListener('click', () => {
-    skin = (skin+1)%colors.length;
-    picker.style.color = new T.Color(colors[skin]).getStyle();
-    fighters[0].model.traverse(node => {
-      if (node instanceof T.Mesh && node instanceof T.SkinnedMesh) {
-        node.material.color.set(colors[skin]);
-      }
-    });
-  });
+  const applied = [-1, -1];
   let resultStart: number | undefined;
   let pinStart = -1;
   let pinAmount = 0;
@@ -134,7 +123,16 @@ export async function arena(hud: HTMLCanvasElement) {
   let footer = 0;
   let crop = 0;
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
-  return (state: State, dialogue?: { animate: boolean; footer: number }, slot = 0) => {
+  return (state: State, dialogue?: { animate: boolean; footer: number }, slot = 0, skins = [0, 1]) => {
+    fighters.forEach(({model}, i) => {
+      if (applied[i] === skins[i]) return;
+      applied[i] = skins[i];
+      model.traverse(node => {
+        if (node instanceof T.SkinnedMesh && !['Wrap', 'Stripe', 'Nail'].includes(node.material.name)) {
+          node.material.color.set(colors[skins[i]]);
+        }
+      });
+    });
     const finished = state.result === 'p1' || state.result === 'p2';
     const now = performance.now();
     resultStart = finished ? resultStart ?? now : undefined;

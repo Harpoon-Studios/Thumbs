@@ -51,7 +51,14 @@ aside { text-align:center }
 aside input { width:100%; padding:10px }
 aside button { margin:4px }
 body[data-mode="2"] section { display:none }
-#skin { color:#ff913c }
+#match { text-align:center; display:grid; gap:8px }
+#match[hidden], body:has(#match:not([hidden]), #continue:not([hidden])) section { display:none }
+#match div:not([hidden]) { display:flex; justify-content:center; gap:8px }
+#match button { flex:1; min-height:46px }
+#match button:disabled { opacity:.6 }
+#ready, #continue { background:#ffad53; color:#101925 }
+body:has(#match:not([hidden])) main small { display:none }
+body:has(#match:not([hidden])) main { touch-action:auto }
 @media (max-width:380px) { header button,select { font-size:12px; padding:10px 5px } }
 header,section { display:flex; align-items:center; justify-content:space-between; gap:4px }
 strong { font-size:clamp(19px,6vw,30px); font-weight:1000; letter-spacing:-1px; font-style:italic }
@@ -141,7 +148,7 @@ main,section button { touch-action:none }
 <button data-mode="1">Local 2P</button>
 <button data-mode="2">Invite a Friend</button>
 </nav>
-<header><strong>THUMBS</strong><button id="skin" hidden aria-label="Change thumb color">Skin</button><button id="menu">Menu</button><button id="restart">Restart</button></header>
+<header><strong>THUMBS</strong><button id="menu">Menu</button><button id="restart">Restart</button></header>
 <aside hidden>
 <button id="join">Join Match</button>
 <button id="share" hidden>Share Link</button>
@@ -158,6 +165,11 @@ main,section button { touch-action:none }
 </div>
 </div></div>
 </main>
+<button id="continue" hidden>Tap to continue</button>
+<div id="match" hidden>
+<div id="skins"><button>Skin</button><button>Skin</button></div>
+<div><button id="ready">Ready</button><button id="reject" hidden>Reject</button></div>
+</div>
 <section>
 <button data-slot="0">Tap Z</button><button data-slot="0">Slam X</button>
 <button data-slot="1">Tap N</button><button data-slot="1">Slam M</button>

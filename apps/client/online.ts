@@ -1,7 +1,8 @@
+import { colors } from './skins';
 import { checksum, initial, type Input } from '@thumbs/simulation';
 import { Rollback, type Packet } from '../../packages/rollback/index.ts';
 
-const protocol = `thumbs-1-${checksum(initial())}`;
+const protocol = `thumbs-2-${checksum(initial())}`;
 const signaling = import.meta.env.VITE_SIGNAL_URL || 'ws://127.0.0.1:8787';
 
 const storageKey = 'thumbs-seat';
@@ -28,7 +29,14 @@ export class Online {
   private candidates: RTCIceCandidateInit[] = [];
   private host = false;
   private ready = false;
+  private announced = false;
   private finished = false;
+  private round = 0;
+  private localSkin?: number;
+  remoteSkin?: number;
+  offer: 'none' | 'sent' | 'received' | 'declined' = 'none';
+  get paired() { return this.ready && this.announced && !this.closed && !this.requestingRelay; }
+  get locked() { return this.localSkin !== undefined; }
   private timeout?: number;
   private lastPacket = 0;
   private lastSend = 0;
@@ -41,12 +49,14 @@ export class Online {
   private retries = 0;
   private status: (text:string) => void;
   private onStart: () => void;
+  private onLobby: () => void;
   private onInvite: (url:string) => void;
 
-  constructor(status:(text:string)=>void, onStart:()=>void, onInvite:(url:string)=>void) {
+  constructor(status:(text:string)=>void, onStart:()=>void, onInvite:(url:string)=>void, onLobby:()=>void) {
     this.status = status;
     this.onStart = onStart;
     this.onInvite = onInvite;
+    this.onLobby = onLobby;
     this.connect();
   }
 
@@ -104,7 +114,7 @@ export class Online {
         await this.peer.setRemoteDescription(description);
         for (const ice of this.candidates) await this.peer.addIceCandidate(ice);
         this.candidates = [];
-        if (description.type === 'offer') await this.offer();
+        if (description.type === 'offer') await this.sendOffer();
       } else if (candidate) {
         if (this.peer.remoteDescription) await this.peer.addIceCandidate(candidate);
         else this.candidates.push(candidate);
@@ -112,7 +122,7 @@ export class Online {
     }
   }
 
-  private async offer() {
+  private async sendOffer() {
     const peer = this.peer!;
     await peer.setLocalDescription();
     this.send({type:'signal',relay:this.relay,data:{description:peer.localDescription}});
@@ -140,11 +150,11 @@ export class Online {
       if (this.host && !this.relay) this.requestRelay();
       else this.fail('Connection timed out. Rejoin to try again.');
     }, this.relay ? 20000 : this.host ? 8000 : 30000);
-    this.finished = false;
-    this.channel = this.control = undefined;
+    this.round = 0;
+    this.announced = false;
     this.ready = false;
-    this.session = undefined;
-    this.inbox = [];
+    this.resetRound();
+    this.channel = this.control = undefined;
     this.candidates = [];
     this.peer?.close();
     const peer = this.peer = new RTCPeerConnection({
@@ -155,9 +165,9 @@ export class Online {
       if (event.candidate && this.peer === peer) this.send({type:'signal',relay:this.relay,data:{candidate:event.candidate}});
     };
     peer.onconnectionstatechange = () => {
-      if (this.peer !== peer || this.closed || this.finished) return;
+      if (this.peer !== peer || this.closed) return;
       if (peer.connectionState !== 'failed') return;
-      if (!this.session && !this.relay) {
+      if (!this.ready && !this.relay) {
         if (this.host) this.requestRelay();
       } else this.fail('Connection lost. Rejoin to start a new match.');
     };
@@ -165,7 +175,7 @@ export class Online {
     if (this.host) {
       this.bind(peer.createDataChannel('control'));
       this.bind(peer.createDataChannel('inputs',{ordered:false,maxRetransmits:0}));
-      await this.offer();
+      await this.sendOffer();
     }
   }
 
@@ -174,8 +184,13 @@ export class Online {
       this.channel = channel;
       channel.onmessage = event => {
         if (this.channel !== channel || this.closed) return;
+        if (this.finished) return;
         if (this.inbox.length > 120 || event.data.length > 4096) return this.fail('Invalid input stream');
-        try { this.inbox.push(JSON.parse(event.data)); }
+        try {
+          const {round, packet} = JSON.parse(event.data);
+          if (round !== this.round) return;
+          this.inbox.push(packet);
+        }
         catch { this.fail('Invalid input stream'); }
         this.lastPacket = performance.now();
       };
@@ -183,6 +198,22 @@ export class Online {
       this.control = channel;
       channel.onmessage = event => {
         if (this.control !== channel || this.closed) return;
+        if (event.data.startsWith('ready:')) {
+          const skin = Number(event.data.slice(6));
+          if (!this.ready || this.remoteSkin !== undefined || !Number.isInteger(skin) || skin < 0 || skin >= colors.length) {
+            return this.fail('Invalid ready message');
+          }
+          this.remoteSkin = skin;
+          this.start();
+          return;
+        }
+        if (event.data === 'rematch' || event.data === 'reject') {
+          if (!this.session) return this.fail('Invalid rematch');
+          if (event.data === 'reject') this.offer = 'declined';
+          else if (this.offer === 'sent') this.resetRound();
+          else this.offer = 'received';
+          return;
+        }
         if (event.data.startsWith('final:')) {
           try { this.inbox.push(JSON.parse(event.data.slice(6))); }
           catch { this.fail('Invalid final input'); }
@@ -190,18 +221,52 @@ export class Online {
         }
         if (event.data !== protocol) return this.fail('Game versions differ. Reload both phones.');
         this.ready = true;
+        if (this.announced) clearTimeout(this.timeout);
         this.start();
       };
     }
+    channel.onclose = () => {
+      if (!this.closed && this.ready && (this.channel === channel || this.control === channel)) {
+        this.fail('Opponent disconnected');
+      }
+    };
     channel.onopen = () => {
-      if (this.channel?.readyState === 'open' && this.control?.readyState === 'open') {
+      if (!this.announced && this.channel?.readyState === 'open' && this.control?.readyState === 'open') {
+        this.announced = true;
+        if (this.ready) clearTimeout(this.timeout);
         this.control.send(protocol);
         this.start();
       }
     };
   }
 
+  private resetRound() {
+    this.round++;
+    this.localSkin = this.remoteSkin = undefined;
+    this.offer = 'none';
+    this.finished = false;
+    this.session = undefined;
+    this.inbox = [];
+    this.onLobby();
+  }
+
+  choose(skin: number) {
+    if (!this.paired || this.locked) return;
+    this.localSkin = skin;
+    this.control!.send('ready:'+skin);
+    this.start();
+  }
+
+  rematch(accept: boolean) {
+    if (!this.finished || !this.paired || this.offer === 'declined' || this.offer === 'sent') return;
+    this.control!.send(accept ? 'rematch' : 'reject');
+    if (!accept) this.offer = 'declined';
+    else if (this.offer === 'received') this.resetRound();
+    else this.offer = 'sent';
+  }
+
   private start() {
+    if (!this.locked || this.remoteSkin === undefined) return;
     if (this.requestingRelay || !this.ready || this.session || this.channel?.readyState !== 'open' || this.control?.readyState !== 'open') return;
     clearTimeout(this.timeout);
     this.session = new Rollback(this.host ? 0 : 1);
@@ -229,7 +294,7 @@ export class Online {
       const now = performance.now();
       const retryDue = now - this.lastSend >= 100;
       if ((!session.stalled || retryDue) && this.channel?.readyState === 'open' && this.channel.bufferedAmount < 32768) {
-        this.channel.send(JSON.stringify(packet));
+        this.channel.send(JSON.stringify({round:this.round, packet}));
         this.lastSend = now;
       }
       if (session.state.result) {
