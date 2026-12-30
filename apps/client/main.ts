@@ -233,6 +233,10 @@ function key(event: KeyboardEvent) {
 window.onkeydown = window.onkeyup = key;
 document.querySelectorAll<HTMLElement>('main, section button').forEach(button => {
   const c = controls[Number(button.dataset.slot ?? 0)];
+  // Safari can still invoke its text loupe on repeated touches despite user-select: none.
+  button.addEventListener('touchstart', event => {
+    if (event.cancelable) event.preventDefault();
+  }, { passive: false });
   button.oncontextmenu = e => e.preventDefault();
   button.onpointerdown = e => {
     if (!render || celebration || e.button !== 0) return;
