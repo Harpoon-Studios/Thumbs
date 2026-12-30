@@ -80,12 +80,14 @@ export async function arena(hud: HTMLCanvasElement) {
   scene.fog = new T.Fog(0x111932,7,22);
   const camera = new T.PerspectiveCamera(55,1,.1,35);
   scene.add(new T.HemisphereLight(0xfff8ef,0x9faad9,2));
-  const light = new T.DirectionalLight(0xffe2bb,2.8);
-  light.position.set(-3,6,2);
-  scene.add(light);
-  const fill = new T.DirectionalLight(0xffffff, 1.5);
-  fill.position.set(2, 1, 4);
-  scene.add(fill);
+  // Split each light across opposite sides of the ring to balance both views.
+  for (const side of [-1, 1]) {
+    const key = new T.DirectionalLight(0xffe2bb, 1.4);
+    key.position.set(-3 * side, 6, 2 * side);
+    const fill = new T.DirectionalLight(0xffffff, 0.75);
+    fill.position.set(2 * side, 1, 4 * side);
+    scene.add(key, fill);
+  }
   const crowd = stadium(scene);
   const asset = await new GLTFLoader().loadAsync('/thumb.glb');
   const fighters = [0,1].map(i => {
