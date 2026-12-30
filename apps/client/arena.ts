@@ -132,7 +132,7 @@ export async function arena(hud: HTMLCanvasElement) {
   let footer = 0;
   let crop = 0;
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
-  return (state: State, dialogue?: { animate: boolean; footer: number }) => {
+  return (state: State, dialogue?: { animate: boolean; footer: number }, slot = 0) => {
     const finished = state.result === 'p1' || state.result === 'p2';
     const now = performance.now();
     resultStart = finished ? resultStart ?? now : undefined;
@@ -163,7 +163,7 @@ export async function arena(hud: HTMLCanvasElement) {
     const celebrating = finished && !reducedMotion.matches;
     const orbitPeriod = 18;
     const orbit = celebrating ? resultSeconds * 2 * Math.PI / orbitPeriod : 0;
-    const angle = dialogueAngle * blend + orbit;
+    const angle = slot * Math.PI + dialogueAngle * blend + orbit;
     const depth = state.result ? 6.3 : 5.65;
     camera.position.set(
       .48 * Math.cos(angle) + depth * Math.sin(angle),

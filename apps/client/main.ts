@@ -278,7 +278,7 @@ function draw() {
     const frame = !playMotion ? clip.pose : Math.floor(seconds * config.hz * .5) % clip.frames.length;
     render(clip.frames[frame], { animate: playMotion, footer: narrator.offsetHeight });
   } else {
-    render(state, narrator.open ? { animate: !reducedMotion.matches, footer: 0 } : undefined);
+    render(state, narrator.open ? { animate: !reducedMotion.matches, footer: 0 } : undefined, online?.slot);
   }
   const labels: string[] = [];
   const lesson = celebration?.lesson ?? guide?.lesson;
