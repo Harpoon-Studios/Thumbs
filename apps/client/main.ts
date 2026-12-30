@@ -418,7 +418,7 @@ function draw() {
     !match.hidden && (mode !== 2 || online?.paired) ? waiting : celebration ? celebration.final ? 'Tutorial complete!' : `Lesson ${celebration.lesson} complete!` : guide ? `${guide.lesson}/4 · ${guide.prompt()}` : mode === 2 && !online?.active ? connectionStatus :
     state.result ? state.result === 'draw' ? 'Draw' : state.result.toUpperCase() + ' wins'
     : online ? online.summary + ' · ' + labels.join(' / ') : labels.join('   /   ');
-  const hint = document.querySelector('main small')!;
+  const hint = document.querySelector<HTMLElement>('main small')!;
   const tip = celebration ? celebration.final ? 'You won the match!' : celebration.lesson === 3 ? 'You broke free!' : '2.00 / 2 s' : guide && guide.lesson < 3 ? guide.progress() : guide ? guide.lesson === 3 ? 'Four fresh taps to escape.' : 'First to 10 seconds total wins.' : 'Hold to tap · Swipe down to slam · Tap 4× to escape';
   hint.hidden = !continueButton.hidden;
   if (hint.textContent !== tip) hint.textContent = tip;
