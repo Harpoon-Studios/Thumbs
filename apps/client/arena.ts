@@ -57,9 +57,9 @@ function stadium(scene: T.Scene) {
     };
   });
   scene.add(crowd);
-  return (tick:number) => {
+  return (tick:number, amplitude: number) => {
     fans.forEach((fan,index) => {
-      const wave = Math.sin(tick*fan.speed+fan.phase);
+      const wave = Math.sin(tick*fan.speed+fan.phase) * amplitude;
       pose.position.set(fan.x,fan.y+.1*wave,fan.z);
       pose.rotation.set(0,fan.angle,.14*wave);
       pose.updateMatrix();
@@ -131,6 +131,7 @@ export async function arena(hud: HTMLCanvasElement) {
   let lastFrame = performance.now();
   let footer = 0;
   let crop = 0;
+  const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
   return (state: State, dialogue?: { animate: boolean; footer: number }) => {
     const finished = state.result === 'p1' || state.result === 'p2';
     const now = performance.now();
@@ -158,19 +159,24 @@ export async function arena(hud: HTMLCanvasElement) {
     const teachingFov = Math.max(43, 38 / camera.aspect);
     camera.fov = T.MathUtils.lerp(normalFov, teachingFov, blend);
     camera.updateProjectionMatrix();
-    const angle = dialogueAngle * blend;
+    const resultSeconds = resultStart === undefined ? 0 : (now - resultStart) / 1000;
+    const celebrating = finished && !reducedMotion.matches;
+    const orbitPeriod = 18;
+    const orbit = celebrating ? resultSeconds * 2 * Math.PI / orbitPeriod : 0;
+    const angle = dialogueAngle * blend + orbit;
+    const depth = state.result ? 6.3 : 5.65;
     camera.position.set(
-      .48 * Math.cos(angle) + 5.65 * Math.sin(angle),
+      .48 * Math.cos(angle) + depth * Math.sin(angle),
       2.65 + 1.05 * blend,
-      5.65 * Math.cos(angle) - .48 * Math.sin(angle)
+      depth * Math.cos(angle) - .48 * Math.sin(angle)
     );
     camera.lookAt(0, 1.33 - .25 * blend, 0);
     const tick = state.tick;
-    if (state.result) camera.position.z += .65;
+
     if (state.players.some(p => p.action === 'locked' && p.remaining > config.lock-4)) {
       camera.position.y += .045*Math.sin(tick*2);
     }
-    crowd(tick);
+    crowd(tick + (celebrating ? resultSeconds * config.hz : 0), celebrating ? 2 : 1);
     if (tick < lastTick || tick === 0) {
       victim = -1;
       pinStart = -1;
@@ -213,7 +219,7 @@ export async function arena(hud: HTMLCanvasElement) {
       if (!['tap','tapping','slamming','clash'].includes(pose)) action.time = (tick/config.hz)%clip.duration;
       if (resultStart !== undefined) {
         action.weight = 1;
-        action.time = ((now-resultStart)/1000)%clip.duration;
+        action.time = resultSeconds % clip.duration;
       } else if (p.action === 'reset' && contact > 0) {
         const previous = mixer.clipAction(asset.animations.find(c => c.name === (i === victim ? 'Struggle' : 'Pin'))!);
         previous.play();

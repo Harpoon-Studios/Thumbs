@@ -83,6 +83,8 @@ function stopCelebration() {
   confettiCanvas.hidden = true;
   instructions.classList.remove('celebrating');
 }
+let matchStart: number | undefined;
+const burstPeriod = 2.5;
 function confetti(seconds: number) {
   const w = confettiCanvas.clientWidth, h = confettiCanvas.clientHeight;
   if (confettiCanvas.width !== w || confettiCanvas.height !== h) {
@@ -324,7 +326,13 @@ function draw() {
     narrator.style.maxHeight = `${Math.min(bottom - top, clip ? window.innerHeight * .45 : Infinity)}px`;
     narrator.style.top = `${clip ? bottom - narrator.offsetHeight : top}px`;
   }
-  if (celebration && !reducedMotion.matches) confetti((performance.now() - celebration.start) / 1000);
+  const now = performance.now();
+  const finished = !guide && menu.hidden && (state.result === 'p1' || state.result === 'p2');
+  matchStart = finished ? matchStart ?? now : undefined;
+  const burst = celebration ? (now - celebration.start) / 1000 :
+    matchStart === undefined ? undefined : ((now - matchStart) / 1000) % burstPeriod;
+  confettiCanvas.hidden = reducedMotion.matches || burst === undefined || burst >= 1.25;
+  if (!confettiCanvas.hidden && burst !== undefined) confetti(burst);
   const message = celebration ? celebration.final ? 'Tutorial complete!' : `Lesson ${celebration.lesson} complete!` : guide ? `${guide.lesson}/4 · ${guide.prompt()}` : mode === 2 && !online?.active ? connectionStatus :
     state.result ? state.result === 'draw' ? 'Draw' : state.result.toUpperCase() + ' wins'
     : online ? online.summary + ' · ' + labels.join(' / ') : labels.join('   /   ');
@@ -371,7 +379,6 @@ function frame(now: number) {
         if (progress === 'complete' || progress === 'next') {
           celebration = { start: now, lesson: progress === 'complete' ? 4 : guide.lesson - 1, final: progress === 'complete' };
           instructions.classList.add('celebrating');
-          confettiCanvas.hidden = reducedMotion.matches;
           clear();
           break;
         }
