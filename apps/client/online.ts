@@ -7,7 +7,36 @@ const signaling = import.meta.env.VITE_SIGNAL_URL || 'ws://127.0.0.1:8787';
 
 const storageKey = 'thumbs-seat';
 
+function inviteRoom() {
+  return new URLSearchParams(location.hash.slice(1)).get('room');
+}
+
+export function hasSeat() {
+  try {
+    return !!sessionStorage.getItem(storageKey + inviteRoom());
+  } catch {
+    return false;
+  }
+}
+
+export function tutorialReporter() {
+  const room = inviteRoom();
+  const socket = new WebSocket(signaling);
+  let latest: string | undefined;
+  socket.onopen = () => {
+    if (latest) socket.send(latest);
+  };
+  return (progress: number | 'complete' | 'skipped') => {
+    const update = JSON.stringify({type:'tutorial',room,progress});
+    if (update === latest) return;
+    latest = update;
+    if (socket.readyState === WebSocket.OPEN) socket.send(latest);
+    if (typeof progress === 'string') socket.close();
+  };
+}
+
 type Message = {
+  progress?: number | 'complete' | 'skipped';
   type:string;
   room?:string;
   token?:string;
@@ -40,7 +69,7 @@ export class Online {
   private timeout?: number;
   private lastPacket = 0;
   private lastSend = 0;
-  private room = new URLSearchParams(location.hash.slice(1)).get('room');
+  private room = inviteRoom();
   private relay = false;
   private requestingRelay = false;
   private negotiation = Promise.resolve();
@@ -82,10 +111,24 @@ export class Online {
     this.socket?.send(JSON.stringify({...message,room:this.room}));
   }
 
+  private waitingForGuest = false;
+
+  private waiting(progress: Message['progress']) {
+    this.waitingForGuest = true;
+    const lesson = typeof progress === 'number' && ['Tap','Slam','Escape'][progress-1];
+    const detail = lesson ? `Tutorial ${progress}/3 · ${lesson}` :
+      progress === 'complete' ? 'Tutorial complete' : progress === 'skipped' ? 'Tutorial skipped' : '';
+    this.status(detail ? `Waiting for friend · ${detail}` : 'Waiting for your opponent');
+  }
+
   private async handle(message: Message) {
     if (this.closed) return;
     if (message.type === 'error' || message.type === 'left') {
       this.fail(message.message || 'Opponent left the match');
+      return;
+    }
+    if (message.type === 'tutorial' && this.waitingForGuest) {
+      this.waiting(message.progress);
       return;
     }
     if (message.type === 'relay') {
@@ -101,7 +144,7 @@ export class Online {
       if (this.host && !message.paired) {
         window.history.replaceState(null,'',location.pathname+location.search+'#room='+this.room);
         this.onInvite(`${location.origin}${location.pathname}#room=${this.room}`);
-        this.status('Waiting for your opponent');
+        this.waiting(message.progress);
         return;
       }
       await this.negotiate();
@@ -157,6 +200,7 @@ export class Online {
     this.channel = this.control = undefined;
     this.candidates = [];
     this.peer?.close();
+    this.waitingForGuest = false;
     const peer = this.peer = new RTCPeerConnection({
       iceServers:servers ?? [{urls:'stun:stun.cloudflare.com:3478'}],
       iceTransportPolicy:this.relay ? 'relay' : 'all'

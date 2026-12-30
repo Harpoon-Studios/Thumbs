@@ -29,3 +29,22 @@ test('only the host of a paired room can request relay credentials', async () =>
   await assert.rejects(handle(store,'c',request,3),/Not a room member/);
   assert.deepEqual(await handle(store,'a',request,3),[['b',{type:'relay'}],['a',{type:'relay'}]]);
 });
+
+test('tutorial progress reaches the waiting host without accepting the invite', async () => {
+  const store = localStore();
+  const [[, {room, token}]] = await handle(store, 'host', {type:'create'}, 0);
+  for (const progress of [1, 2, 3, 'complete']) {
+    const update = {type:'tutorial', room, progress};
+    assert.deepEqual(await handle(store, 'guest', update, 1), [['host', {type:'tutorial', progress}]]);
+  }
+  const [[, resumed]] = await handle(store, 'newHost', {type:'resume', room, token}, 2);
+  assert.equal(resumed.progress, 'complete');
+  assert.equal(resumed.paired, false);
+  const update = {type:'tutorial', room, progress:'skipped'};
+  await assert.rejects(handle(store, 'newHost', update, 3), /full/);
+  await assert.rejects(handle(store, 'guest', {...update, progress:4}, 3), /Invalid/);
+  await handle(store, 'guest', update, 4);
+  assert.equal((await store.get(room)).progress, 'skipped');
+  await handle(store, 'guest', {type:'join', room}, 5);
+  await assert.rejects(handle(store, 'guest', update, 6), /full/);
+});

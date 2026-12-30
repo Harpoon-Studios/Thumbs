@@ -15,6 +15,13 @@ export async function handle(store, connection, message, now = Math.floor(Date.n
   if (!entry || entry.expires <= now) throw new Error('Invite expired');
   const host = entry.host === connection;
   const guest = entry.guest === connection;
+  if (type === 'tutorial') {
+    if (entry.guest || host) throw new Error('Room full');
+    const { progress } = message;
+    if (![1,2,3,'complete','skipped'].includes(progress)) throw new Error('Invalid message');
+    await store.save({ ...entry, progress }, entry);
+    return [[entry.host,{type:'tutorial',progress}]];
+  }
   if (type === 'join') {
     if (entry.guest || host) throw new Error('Room full');
     const updated = { ...entry, guest:connection, guestToken:randomUUID(), expires:now+matchLifetime };
@@ -26,7 +33,7 @@ export async function handle(store, connection, message, now = Math.floor(Date.n
     if (!seat) throw new Error('Invalid seat');
     const updated = { ...entry, [seat]:connection };
     await store.save(updated,entry);
-    const messages = [[connection,{type:'resumed',host:seat==='host',paired:!!entry.guest}]];
+    const messages = [[connection,{type:'resumed',host:seat==='host',paired:!!entry.guest,progress:entry.progress}]];
     if (entry.guest) messages.push([seat==='host' ? entry.guest : entry.host,{type:'peer'}]);
     return messages;
   }

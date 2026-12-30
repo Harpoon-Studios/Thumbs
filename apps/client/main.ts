@@ -1,5 +1,5 @@
 import { tutorial, tutorialSpeed, demonstration } from './tutorial';
-import { Online } from './online';
+import { Online, hasSeat, tutorialReporter } from './online';
 import { colors } from './skins';
 import { arena } from './arena';
 import { practiceOpponent } from './practice';
@@ -99,7 +99,17 @@ function connect() {
     if (!navigator.clipboard) link.hidden = false;
   }, lobby);
 }
-join.onclick = connect;
+const quick = document.querySelector<HTMLButtonElement>('#quick')!;
+let report: ReturnType<typeof tutorialReporter> | undefined;
+quick.onclick = () => {
+  report = tutorialReporter();
+  mode = 3;
+  restart();
+};
+join.onclick = () => {
+  quick.hidden = true;
+  connect();
+};
 share.onclick = () => navigator.share({title:'THUMBS',url:link.value}).catch(()=>{});
 copy.onclick = async () => {
   try {
@@ -197,6 +207,7 @@ function nextLine() {
 function introduceLesson() {
   if (!guide) return;
   clear();
+  report?.(guide.lesson);
   comparison.dataset.move = guide.lesson === 1 ? 'intro' : guide.lesson === 2 ? 'slam' : 'tap';
   lines = guide.dialogue();
   nextLine();
@@ -234,6 +245,7 @@ function restart() {
     join.textContent = 'Join Match';
     connectionStatus = 'Join your friend’s match';
     join.hidden = !invited();
+    quick.hidden = join.hidden || seenTutorial() || hasSeat();
     if (!invited()) connect();
   }
 }
@@ -242,7 +254,20 @@ function showMode() {
     b.hidden = mode !== 1;
   });
 }
+function finishPreview(outcome: 'complete' | 'skipped') {
+  narrator.close();
+  stopCelebration();
+  report?.(outcome);
+  report = undefined;
+  seenTutorial(true);
+  mode = 2;
+  restart();
+  quick.hidden = true;
+  connectionStatus = outcome === 'complete' ? 'Tutorial complete! Join your friend’s match' : 'Join your friend’s match';
+}
+
 function showMenu() {
+  if (report) return finishPreview('skipped');
   stopCelebration();
   if (guide) seenTutorial(true);
   guide = undefined;
@@ -415,11 +440,11 @@ function draw() {
   const response = online?.offer === 'sent' ? 'Rematch offered' : online?.offer === 'received' ? 'Opponent offered a rematch' :
     online?.offer === 'declined' ? 'Rematch declined' : '';
   const message = !match.hidden && state.result ? [outcome, online && !online.paired ? connectionStatus : response].filter(Boolean).join(' · ') :
-    !match.hidden && (mode !== 2 || online?.paired) ? waiting : celebration ? celebration.final ? 'Tutorial complete!' : `Lesson ${celebration.lesson} complete!` : guide ? `${guide.lesson}/4 · ${guide.prompt()}` : mode === 2 && !online?.active ? connectionStatus :
+    !match.hidden && (mode !== 2 || online?.paired) ? waiting : celebration ? celebration.final ? 'Tutorial complete!' : `Lesson ${celebration.lesson} complete!` : guide ? `${guide.lesson}/${report ? 3 : 4} · ${guide.prompt()}` : mode === 2 && !online?.active ? connectionStatus :
     state.result ? state.result === 'draw' ? 'Draw' : state.result.toUpperCase() + ' wins'
     : online ? online.summary + ' · ' + labels.join(' / ') : labels.join('   /   ');
   const hint = document.querySelector<HTMLElement>('main small')!;
-  const tip = celebration ? celebration.final ? 'You won the match!' : celebration.lesson === 3 ? 'You broke free!' : '2.00 / 2 s' : guide && guide.lesson < 3 ? guide.progress() : guide ? guide.lesson === 3 ? 'Four fresh taps to escape.' : 'First to 10 seconds total wins.' : 'Hold to tap · Swipe down to slam · Tap 4× to escape';
+  const tip = celebration ? celebration.final && !report ? 'You won the match!' : celebration.lesson === 3 ? 'You broke free!' : '2.00 / 2 s' : guide && guide.lesson < 3 ? guide.progress() : guide ? guide.lesson === 3 ? 'Four fresh taps to escape.' : 'First to 10 seconds total wins.' : 'Hold to tap · Swipe down to slam · Tap 4× to escape';
   hint.hidden = !continueButton.hidden;
   if (hint.textContent !== tip) hint.textContent = tip;
   if (status.textContent !== message) status.textContent = message;
@@ -429,7 +454,8 @@ function frame(now: number) {
   if (celebration && now - celebration.start >= (reducedMotion.matches ? 650 : 1250)) {
     const final = celebration.final;
     stopCelebration();
-    if (final) showMenu();
+    if (final && report) finishPreview('complete');
+    else if (final) showMenu();
     else {
       state = initial();
       render?.(state);
@@ -461,7 +487,8 @@ function frame(now: number) {
           break;
         }
         if (progress === 'complete' || progress === 'next') {
-          celebration = { start: now, lesson: progress === 'complete' ? 4 : guide.lesson - 1, final: progress === 'complete' };
+          const final = progress === 'complete' || (!!report && guide.lesson === 4);
+          celebration = { start: now, lesson: progress === 'complete' ? 4 : guide.lesson - 1, final };
           instructions.classList.add('celebrating');
           clear();
           break;
