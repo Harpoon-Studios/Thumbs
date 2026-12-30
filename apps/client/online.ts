@@ -31,6 +31,7 @@ export class Online {
   private finished = false;
   private timeout?: number;
   private lastPacket = 0;
+  private lastSend = 0;
   private room = new URLSearchParams(location.hash.slice(1)).get('room');
   private relay = false;
   private requestingRelay = false;
@@ -224,8 +225,12 @@ export class Online {
       for (const packet of this.inbox) session.receive(packet);
       this.inbox = [];
       const packet = session.update(sample);
-      if (this.channel?.readyState === 'open' && this.channel.bufferedAmount < 32768) {
+      // Keep retrying lost inputs during a stall without flooding a paused peer.
+      const now = performance.now();
+      const retryDue = now - this.lastSend >= 100;
+      if ((!session.stalled || retryDue) && this.channel?.readyState === 'open' && this.channel.bufferedAmount < 32768) {
         this.channel.send(JSON.stringify(packet));
+        this.lastSend = now;
       }
       if (session.state.result) {
         this.control?.send('final:'+JSON.stringify(packet));
