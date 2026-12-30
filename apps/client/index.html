@@ -135,7 +135,6 @@ body:has(dialog[open]) .instructions { display:none }
 small { text-align:center; color:#c4d2e3 }
 section button { flex:1; font-size:13px }
 section button:nth-child(-n+2) { color:#ffbd74 }
-section button:nth-child(n+3) { color:#79e5de }
 main,section button { touch-action:none }
 
 @media (pointer:coarse) { body[data-mode="0"] section, body[data-mode="3"] section { display:none } }
@@ -145,7 +144,6 @@ main,section button { touch-action:none }
 <small>First to 10 seconds on the mat wins.</small>
 <button data-mode="3">Tutorial</button>
 <button data-mode="0">Practice AI</button>
-<button data-mode="1">Local 2P</button>
 <button data-mode="2">Invite a Friend</button>
 </nav>
 <header><strong>THUMBS</strong><button id="menu">Menu</button><button id="restart">Restart</button></header>
@@ -168,12 +166,11 @@ main,section button { touch-action:none }
 </main>
 <button id="continue" hidden>Tap to continue</button>
 <div id="match" hidden>
-<div id="skins"><button>Skin</button><button>Skin</button></div>
+<div id="skins"><button>Skin</button></div>
 <div><button id="ready">Ready</button><button id="reject" hidden>Reject</button></div>
 </div>
 <section>
-<button data-slot="0">Tap Z</button><button data-slot="0">Slam X</button>
-<button data-slot="1">Tap N</button><button data-slot="1">Slam M</button>
+<button>Tap Z</button><button>Slam X</button>
 </section>
 <dialog aria-labelledby="speaker" aria-describedby="speech">
 <div id="coach"><div id="portrait" aria-hidden="true"><div id="thumb"><b></b></div></div><strong id="speaker">Mack the Knuckle</strong></div>

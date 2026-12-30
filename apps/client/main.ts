@@ -19,7 +19,7 @@ if (!touch) {
   slam.textContent = 'Hold X or Slam';
 }
 const status = document.querySelector('output')!;
-const controls = [new Controls(), new Controls()];
+const c = new Controls();
 const history: Pair[] = [];
 let state = initial();
 let render: Awaited<ReturnType<typeof arena>> | undefined;
@@ -36,7 +36,7 @@ let connectionStatus = '';
 let inputTick = 0;
 const continueButton = document.querySelector<HTMLButtonElement>('#continue')!;
 const match = document.querySelector<HTMLElement>('#match')!;
-const pickers = document.querySelectorAll<HTMLButtonElement>('#skins button');
+const picker = document.querySelector<HTMLButtonElement>('#skins button')!;
 const ready = document.querySelector<HTMLButtonElement>('#ready')!;
 const reject = document.querySelector<HTMLButtonElement>('#reject')!;
 const skins = [0, 1];
@@ -62,13 +62,11 @@ function start() {
   match.hidden = panel.hidden = true;
 }
 
-pickers.forEach((button, i) => {
-  button.onclick = () => {
-    if (match.hidden || state.result || online?.locked) return;
-    const slot = online?.slot ?? i;
-    skins[slot] = (skins[slot] + 1) % colors.length;
-  };
-});
+picker.onclick = () => {
+  if (match.hidden || state.result || online?.locked) return;
+  const slot = online?.slot ?? 0;
+  skins[slot] = (skins[slot] + 1) % colors.length;
+};
 ready.onclick = () => {
   if (state.result) {
     if (online) online.rematch(true);
@@ -124,7 +122,7 @@ let practice = practiceOpponent();
 let last = performance.now(), elapsed = 0;
 
 function clear() {
-  controls.forEach(c => c.clear());
+  c.clear();
   last = performance.now();
   elapsed = 0;
 }
@@ -239,7 +237,6 @@ function restart() {
   render?.(state);
   practice = practiceOpponent();
   history.length = 0;
-  showMode();
   introduceLesson();
   if (!panel.hidden) {
     join.textContent = 'Join Match';
@@ -248,11 +245,6 @@ function restart() {
     quick.hidden = join.hidden || seenTutorial() || hasSeat();
     if (!invited()) connect();
   }
-}
-function showMode() {
-  document.querySelectorAll<HTMLButtonElement>('[data-slot="1"]').forEach(b => {
-    b.hidden = mode !== 1;
-  });
 }
 function finishPreview(outcome: 'complete' | 'skipped') {
   narrator.close();
@@ -298,15 +290,14 @@ window.onpagehide = clear;
 
 function key(event: KeyboardEvent) {
   if (state.result || !match.hidden || !menu.hidden || !render || narrator.open || celebration) return;
-  const index = ['KeyZ','KeyX','KeyN','KeyM'].indexOf(event.code);
+  const index = ['KeyZ','KeyX'].indexOf(event.code);
   if (index === 1 && guide?.lesson === 1) return;
-  if (index < 0 || (index > 1 && mode !== 1) || event.metaKey || event.ctrlKey) return;
+  if (index < 0 || event.metaKey || event.ctrlKey) return;
   event.preventDefault();
-  controls[index >> 1].key(index % 2 ? SLAM : TAP, event.type === 'keydown', event.repeat);
+  c.key(index % 2 ? SLAM : TAP, event.type === 'keydown', event.repeat);
 }
 window.onkeydown = window.onkeyup = key;
 document.querySelectorAll<HTMLElement>('main, section button').forEach(button => {
-  const c = controls[Number(button.dataset.slot ?? 0)];
   // Safari can still invoke its text loupe on repeated touches despite user-select: none.
   button.addEventListener('touchstart', event => {
     if (event.cancelable) event.preventDefault();
@@ -373,7 +364,7 @@ function draw() {
       ctx.textAlign = 'center';
       ctx.fillStyle = color;
       ctx.font = 'bold 14px system-ui';
-      ctx.fillText(online && i === online.slot ? `P${i+1} · YOU` : i ? mode && !guide ? 'P2' : 'P2 · BOT' : 'P1', x, 23);
+      ctx.fillText(online && i === online.slot ? `P${i+1} · YOU` : i ? online ? 'P2' : 'P2 · BOT' : 'P1', x, 23);
       ctx.font = 'bold 26px system-ui';
       ctx.fillText((score / config.hz).toFixed(2) + ' s', x, 54);
       ctx.fillStyle = '#34465a';
@@ -420,14 +411,9 @@ function draw() {
     const paired = !!online?.paired;
     if (paired || result) panel.hidden = true;
     document.querySelector<HTMLElement>('#skins')!.hidden = !!result;
-    pickers.forEach((button, i) => {
-      const slot = online?.slot ?? i;
-      button.hidden = i === 1 && mode !== 1;
-      button.disabled = !!online?.locked;
-      button.style.color = '#'+colors[skins[slot]].toString(16).padStart(6,'0');
-      const label = mode === 1 ? `P${i+1} Skin` : 'Skin';
-      if (button.textContent !== label) button.textContent = label;
-    });
+    const slot = online?.slot ?? 0;
+    picker.disabled = !!online?.locked;
+    picker.style.color = '#'+colors[skins[slot]].toString(16).padStart(6,'0');
     reject.hidden = !result || offer !== 'received' || !paired;
     ready.hidden = mode === 2 && !paired || offer === 'declined';
     ready.disabled = !render || (result ? offer === 'sent' : !!online?.locked);
@@ -472,12 +458,12 @@ function frame(now: number) {
     while (elapsed >= duration && !state.result) {
       inputTick++;
       if (mode === 2) {
-        if (online?.active) state = online.update(()=>controls[0].sample()) ?? state;
+        if (online?.active) state = online.update(()=>c.sample()) ?? state;
         elapsed -= duration;
         continue;
       }
-      const human = controls[0].sample();
-      const inputs: Pair = [guide ? guide.playerInput(human) : human, guide ? guide.opponent(state) : mode ? controls[1].sample() : practice(state)];
+      const human = c.sample();
+      const inputs: Pair = [guide ? guide.playerInput(human) : human, guide ? guide.opponent(state) : practice(state)];
       history.push(inputs);
       state = step(state, inputs);
       if (guide) {

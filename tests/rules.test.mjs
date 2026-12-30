@@ -102,14 +102,23 @@ test('pointer ownership, swipe deadline, short presses, repeat and cleanup', () 
 
 import { practiceOpponent } from '../apps/client/practice.ts';
 
+test('practice opponent stays grounded through the first slam windup', () => {
+  const bot = practiceOpponent();
+  let state = initial();
+  for (let i = 0; i < 40; i++) state = step(state, [none, bot(state)]);
+  state = step(state, [press(SLAM), bot(state)]);
+  for (let i = 1; i < config.slam; i++) state = step(state, [slam, bot(state)]);
+  assert.equal(state.players[1].action, 'pinned');
+});
+
 test('practice opponent punishes a held tap and escapes a sustained pin', () => {
   const bot = practiceOpponent();
   let state = initial();
-  for (let i = 0; i < 30; i++) state = step(state, [i ? tap : press(TAP), bot(state)]);
+  for (let i = 0; i < 36; i++) state = step(state, [i ? tap : press(TAP), bot(state)]);
   assert.equal(state.players[0].action, 'pinned');
   state = pin();
   const escape = practiceOpponent();
-  for (let i = 0; i < 24; i++) state = step(state, [slam, escape(state)]);
+  for (let i = 0; i < 48; i++) state = step(state, [slam, escape(state)]);
   assert.equal(state.players[1].action, 'reset');
 });
 

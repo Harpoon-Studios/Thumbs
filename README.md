@@ -22,7 +22,7 @@ Use Node 22.18 or newer with native TypeScript stripping. Run `npm ci` then `npm
 - `npm run typecheck` checks strict TypeScript.
 - `npm run build` writes the production client to `apps/client/dist`.
 
-Practice uses a reactive test opponent that punishes grounded holds, dodges some slams and attempts escape every six ticks. Hold anywhere in the play area to tap, swipe down to slam, lift to release and tap repeatedly to escape. Local 2P uses Z/X and N/M for tap/slam or the visible controls. Changing modes restarts the match.
+Practice uses a reactive test opponent that punishes grounded holds, reacts after 18 ticks, tries to dodge after 15, 9 or 21 ticks in rotation and attempts escape every 12 ticks. Hold anywhere in the play area to tap, swipe down to slam, lift to release and tap repeatedly to escape. Use Z/X for tap/slam or the visible controls.
 
 ## Prototype timing
 
@@ -41,7 +41,7 @@ Seven automated tests, strict typecheck and production build passed. Chrome touc
 
 ## 3D playtest
 
-The default arena uses Three.js and the shared Blender rig in [art/thumb.blend](art/thumb.blend). Before a match, tap Skin to cycle five colors and press Ready. Practice and local 2P use one Ready button. Local 2P has a picker for each player. The tutorial starts directly. After a win or draw, tap the arena or Tap to continue to open the result screen. Victory and Defeat loop while waiting for that tap. Rematch returns to skin selection. The arena requires WebGL and the thumb model. Play waits for loading to finish. Save art/thumb.blend in Blender, then run `npm run export:thumb` on macOS. This reads the saved scene and replaces the game GLB only after checking all nine clips. Keep the action names and 60 fps timing. Run `npm run build` for the preview server and reload the page. The renderer samples clips from simulation ticks, with separate Victory and Defeat loops. Crowd panels use a shared sprite texture. Camera framing, colors and pin poses are provisional.
+The default arena uses Three.js and the shared Blender rig in [art/thumb.blend](art/thumb.blend). Before a match, tap Skin to cycle five colors and press Ready. Practice uses one Ready button. The tutorial starts directly. After a win or draw, tap the arena or Tap to continue to open the result screen. Victory and Defeat loop while waiting for that tap. Rematch returns to skin selection. The arena requires WebGL and the thumb model. Play waits for loading to finish. Save art/thumb.blend in Blender, then run `npm run export:thumb` on macOS. This reads the saved scene and replaces the game GLB only after checking all nine clips. Keep the action names and 60 fps timing. Run `npm run build` for the preview server and reload the page. The renderer samples clips from simulation ticks, with separate Victory and Defeat loops. Crowd panels use a shared sprite texture. Camera framing, colors and pin poses are provisional.
 
 Run `npm run build` then `npx vite preview apps/client --host 100.72.255.91 --port 4173 --strictPort` for this machine's Tailscale playtest. Chrome emulation at 390 × 844 verified the arena, practice opponent, color switch and local pin. Physical phone performance remains unverified.
 

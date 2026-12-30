@@ -1,14 +1,15 @@
 import { TAP, SLAM, type State } from '../../packages/simulation/index.ts';
 
-const REACTION = 7;
-const ESCAPE_INTERVAL = 6;
+const REACTION = 18;
+const DODGE_DELAY = [15, 9, 21];
+const ESCAPE_INTERVAL = 12;
 
 export function practiceOpponent() {
   let observed = '';
   let since = 0;
   let attack = 0;
   let releaseAt = 0;
-  let readyAt = 12;
+  let readyAt = 24;
   let turn = 0;
 
   return ({ tick, players: [human, bot] }: State) => {
@@ -18,6 +19,7 @@ export function practiceOpponent() {
     }
     const reacted = tick - since >= REACTION;
     let held = bot.held;
+    if (human.action === 'slamming' && tick === since) attack++;
     if (bot.action === 'pinned') {
       held = (tick - since + 1) % ESCAPE_INTERVAL === 0 ? TAP : 0;
     } else if (bot.action === 'raised') {
@@ -33,10 +35,9 @@ export function practiceOpponent() {
     } else if (bot.action === 'lifting' || bot.action === 'reset' || bot.action === 'clash') {
       held = 0;
       readyAt = tick + REACTION;
-    } else if (tick >= releaseAt || (human.action === 'slamming' && reacted && attack % 3 !== 2)) {
+    } else if (tick >= releaseAt || (human.action === 'slamming' && tick - since >= DODGE_DELAY[(attack - 1) % DODGE_DELAY.length])) {
       held = 0;
     }
-    if (human.action === 'slamming' && tick === since) attack++;
     return { held, pressed: held & ~bot.held, released: bot.held & ~held };
   };
 }
