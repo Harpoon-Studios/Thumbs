@@ -27,20 +27,20 @@ export function tutorial(touch: boolean) {
   function dialogue() {
     const line = (focus: 'tap' | 'slam' | 'score' | 'race' | 'escape', text: string) => ({ focus, text });
     if (lesson === 1) return [
-      line('tap', `Welcome to the ring! I’m Mack the Knuckle. Watch that orange thumb! ${hold} still for two seconds. Every moment on the mat fills your bar!`)
+      line('tap', `Orange is yours! ${hold} still for two seconds to score.`)
     ];
     if (lesson === 2) return [
-      line('slam', `Time for the slam! ${slam} while the bot’s down. You’ll pin it and freeze its clock. Give me two seconds of pin time!`)
+      line('slam', `${slam} while the bot’s down. Pin it for two seconds!`)
     ];
     if (lesson === 3 && pinned) return [
-      line('escape', `You’re pinned! Your clock’s frozen. ${touch ? 'Lift, then tap' : 'Release, then press Z or X'} ${config.escape} times to break free. Let’s hear it for the comeback!`)
+      line('escape', `You’re pinned! ${touch ? 'Lift, then tap' : 'Release, then press Z or X'} ${config.escape} times to escape.`)
     ];
     if (lesson === 3) return [
-      line('tap', `Now you’re the one under the lights! ${hold} until the bot slams you. Trust me, champ. I’ve got a plan!`)
+      line('tap', `Brace yourself! ${hold} until the bot pins you.`)
     ];
     return [
-      line('score', 'It’s main event time! Watch those clocks. Every second on the mat counts. Lift up and your clock stops, but you keep every tick!'),
-      line('race', 'First to ten seconds total wins! Watch that orange bar go! Now get in there and make it yours!')
+      line('score', `Every second on the mat counts. Lift to pause your clock without losing points.`),
+      line('race', `First to ten seconds total wins! Go get ’em, champ!`)
     ];
   }
 
