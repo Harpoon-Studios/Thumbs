@@ -78,6 +78,7 @@ export function tutorial(touch: boolean) {
       return you.held ? `Missed slam! ${release} to lift.` : 'Missed slam! Wait for your thumb to lift.';
     }
     if (you.action === 'clash') return 'Clash! Release and try again when both thumbs lift.';
+    if (lesson === 3 && pinned && you.action === 'reset') return 'You broke free!';
     if (you.action === 'reset' || you.action === 'lifting') return 'Wait for your thumb to lift.';
     if (lesson === 1) {
       if (you.action === 'slamming') return `That’s a slam. ${release} and try a tap.`;
@@ -141,7 +142,7 @@ export function tutorial(touch: boolean) {
       return 'pause';
     }
     const done = lesson === 1 ? ticks >= goal :
-      lesson === 2 ? escaped && ticks >= goal : pinned && you.action === 'reset';
+      lesson === 2 ? escaped && ticks >= goal : pinned && you.action === 'raised';
     if (done) {
       lesson++;
       ticks = 0;

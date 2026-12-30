@@ -172,7 +172,11 @@ test('tutorial runs through the bot escape, pauses when pinned, and ends with a 
     assert.equal(play(TAP, 1), 'continue');
   }
   play(0, 1);
-  assert.equal(play(TAP, 1), 'next');
+  assert.equal(play(TAP, 1), 'continue');
+  assert.equal(play(0, config.reset - 1), 'continue');
+  assert.equal(state.players[0].action, 'reset');
+  assert.equal(play(0, 1), 'next');
+  assert.deepEqual(state.players.map(player => player.action), ['raised', 'raised']);
   assert.deepEqual(guide.dialogue().map(line => line.focus), ['score', 'race']);
   state = initial();
   for (let i = 0; i < 2; i++) {
