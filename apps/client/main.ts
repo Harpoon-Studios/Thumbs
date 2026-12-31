@@ -1,7 +1,7 @@
 import { tutorial, tutorialSpeed, demonstration } from './tutorial';
 import { Online, hasSeat, tutorialReporter } from './online';
 import { colors } from './skins';
-import { arena } from './arena';
+import { arena, impactDuration } from './arena';
 import { practiceOpponent } from './practice';
 import { config, initial, step, TAP, SLAM, type Pair } from '@thumbs/simulation';
 import { Controls } from './input';
@@ -357,16 +357,18 @@ function draw() {
       const color = i ? '#79e5de' : '#ffad53';
       const x = w * (i ? .75 : .25);
       const score = focus === 'race' ? Math.round(config.win * demo * (i ? .72 : 1)) : p.score;
-      const label = clip ? 'DEMO' : focus === 'race' ? !i && demo === 1 ? 'WINNER!' : 'DEMO' :
+      const label = clip ? 'DEMO' : focus === 'race' ? !i && demo === 1 ? 'PIN TO WIN' : 'DEMO' :
         focus === 'escape' && !i ? `Escape 0/${config.escape}` : p.action === 'pinned' ? `Escape ${p.escape}/${config.escape}` :
         p.action + (p.remaining ? ` · ${p.remaining}` : '');
-      labels.push(`P${i+1} ${p.action}`);
+      const readyToFinish = !state.result && p.score >= config.win;
+      labels.push(`P${i+1} ${readyToFinish ? 'pin to win' : p.action}`);
       ctx.textAlign = 'center';
       ctx.fillStyle = color;
       ctx.font = 'bold 14px system-ui';
       ctx.fillText(online && i === online.slot ? `P${i+1} · YOU` : i ? online ? 'P2' : 'P2 · BOT' : 'P1', x, 23);
       ctx.font = 'bold 26px system-ui';
-      ctx.fillText((score / config.hz).toFixed(2) + ' s', x, 54);
+      if (readyToFinish) ctx.font = 'bold 18px system-ui';
+      ctx.fillText(readyToFinish ? 'PIN TO WIN' : (score / config.hz).toFixed(2) + ' s', x, 54);
       ctx.fillStyle = '#34465a';
       ctx.fillRect(x-w*.2, 64, w*.4, 7);
       ctx.fillStyle = color;
@@ -396,11 +398,13 @@ function draw() {
   const now = performance.now();
   const finished = !guide && menu.hidden && (state.result === 'p1' || state.result === 'p2');
   matchStart = finished ? matchStart ?? now : undefined;
+  const delay = reducedMotion.matches ? 0 : impactDuration;
+  const impact = matchStart !== undefined && now - matchStart < delay;
   const burst = celebration ? (now - celebration.start) / 1000 :
-    matchStart === undefined ? undefined : ((now - matchStart) / 1000) % burstPeriod;
-  confettiCanvas.hidden = reducedMotion.matches || burst === undefined || burst >= 1.25;
+    matchStart === undefined || impact ? undefined : ((now - matchStart - delay) / 1000) % burstPeriod;
+  confettiCanvas.hidden = reducedMotion.matches || burst === undefined || burst < 0 || burst >= 1.25;
   if (!confettiCanvas.hidden && burst !== undefined) confetti(burst);
-  if (!guide && state.result && match.hidden && continueButton.hidden) {
+  if (!guide && state.result && !impact && match.hidden && continueButton.hidden) {
     continueButton.hidden = false;
     clear();
     restartButton.hidden = true;
@@ -427,10 +431,10 @@ function draw() {
     online?.offer === 'declined' ? 'Rematch declined' : '';
   const message = !match.hidden && state.result ? [outcome, online && !online.paired ? connectionStatus : response].filter(Boolean).join(' · ') :
     !match.hidden && (mode !== 2 || online?.paired) ? waiting : celebration ? celebration.final ? 'Tutorial complete!' : `Lesson ${celebration.lesson} complete!` : guide ? `${guide.lesson}/${report ? 3 : 4} · ${guide.prompt()}` : mode === 2 && !online?.active ? connectionStatus :
-    state.result ? state.result === 'draw' ? 'Draw' : state.result.toUpperCase() + ' wins'
+    impact ? 'Pin!' : state.result ? state.result === 'draw' ? 'Draw' : state.result.toUpperCase() + ' wins'
     : online ? online.summary + ' · ' + labels.join(' / ') : labels.join('   /   ');
   const hint = document.querySelector<HTMLElement>('main small')!;
-  const tip = celebration ? celebration.final && !report ? 'You won the match!' : celebration.lesson === 3 ? 'You broke free!' : '2.00 / 2 s' : guide && guide.lesson < 3 ? guide.progress() : guide ? guide.lesson === 3 ? 'Four fresh taps to escape.' : 'First to 10 seconds total wins.' : 'Hold to tap · Swipe down to slam · Tap 4× to escape';
+  const tip = celebration ? celebration.final && !report ? 'You won the match!' : celebration.lesson === 3 ? 'You broke free!' : '2.00 / 2 s' : guide && guide.lesson < 3 ? guide.progress() : guide ? guide.lesson === 3 ? 'Four fresh taps to escape.' : 'Reach 10 seconds, then pin your opponent to win.' : 'Hold to tap · Swipe down to slam · Tap 4× to escape';
   hint.hidden = !continueButton.hidden;
   if (hint.textContent !== tip) hint.textContent = tip;
   if (status.textContent !== message) status.textContent = message;
@@ -474,7 +478,7 @@ function frame(now: number) {
         }
         if (progress === 'complete' || progress === 'next') {
           const final = progress === 'complete' || (!!report && guide.lesson === 4);
-          celebration = { start: now, lesson: progress === 'complete' ? 4 : guide.lesson - 1, final };
+          celebration = { start: now + (state.result && !reducedMotion.matches ? impactDuration : 0), lesson: progress === 'complete' ? 4 : guide.lesson - 1, final };
           instructions.classList.add('celebrating');
           clear();
           break;

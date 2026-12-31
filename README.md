@@ -1,6 +1,6 @@
 # THUMBS
 
-**Two players. One thumb each. Ten seconds to victory.**
+**Two players. One thumb each. Ten seconds, then pin your opponent to win.**
 
 THUMBS is an original, mobile-browser-first, two-player competitive thumb wrestling game from Harpoon Game Studios. Players race to accumulate ten seconds of mat control by tapping, slamming, pinning, and escaping. Its touch gestures mimic the actual motions of thumb wrestling. Desktop controls are supported as an alternative.
 
@@ -32,16 +32,16 @@ The [simulation](packages/simulation/index.ts) exports the adjustable frame valu
 - Slam impacts on frame twelve even after release. Valid lifts precede impact. Coincident impacts clash. A missed slam scores for 24 grounded frames including impact unless pinned. A queued release starts lift on frame 25. Otherwise hold continues scoring.
 - Pin replaces recovery. The victim freezes immediately and the pinner scores once per tick. An early release still earns the impact tick and breaks the pin on the next tick. Subsequent release or the fourth fresh escape press resets both before scoring.
 - Lift lasts four frames and clash or pin reset lasts ten, counting the transition frame. The next frame returns to raised and ignores commands. Fresh commands work from the following frame.
-- Both totals update before victory evaluation. Simultaneous 600 scores draw. Results freeze the match. No idle timeout.
+- Scores cap at 600. The HUD shows PIN TO WIN. A subsequent slam must pin the opponent to win. A miss keeps the finisher ready. Clashes reset both players and preserve eligibility. Results freeze the match. No idle timeout.
 - The client uses 60 Hz fixed steps. Hidden tabs pause. Focus loss clears controls. Gaps over 250 ms pause elapsed time and clear inputs.
 
 ## Verification and next phase
 
-Seven automated tests, strict typecheck and production build passed. Chrome touch emulation at 390 × 844 exercised tap, release, swipe, pin, keyboard control, reset and restart. Physical iOS Safari and Android Chrome remain untested. Playtest swipe timing, escape effort, punish windows and early-release pins before phase 2 rollback and simulated networking.
+22 automated tests, strict typecheck and production build passed. Chrome touch emulation at 390 × 844 exercised tap, release, swipe, pin, keyboard control, reset and restart. Physical iOS Safari and Android Chrome remain untested. Playtest swipe timing, escape effort, punish windows and early-release pins before phase 2 rollback and simulated networking.
 
 ## 3D playtest
 
-The default arena uses Three.js and the shared Blender rig in [art/thumb.blend](art/thumb.blend). Before a match, tap Skin to cycle five colors and press Ready. Practice uses one Ready button. The tutorial starts directly. After a win or draw, tap the arena or Tap to continue to open the result screen. Victory and Defeat loop while waiting for that tap. Rematch returns to skin selection. The arena requires WebGL and the thumb model. Play waits for loading to finish. Save art/thumb.blend in Blender, then run `npm run export:thumb` on macOS. This reads the saved scene and replaces the game GLB only after checking all nine clips. Keep the action names and 60 fps timing. Run `npm run build` for the preview server and reload the page. The renderer samples clips from simulation ticks, with separate Victory and Defeat loops. Crowd panels use a shared sprite texture. Camera framing, colors and pin poses are provisional.
+The default arena uses Three.js and the shared Blender rig in [art/thumb.blend](art/thumb.blend). Before a match, tap Skin to cycle five colors and press Ready. Practice uses one Ready button. The tutorial starts directly. After a win or draw, tap the arena or Tap to continue to open the result screen. A winning pin settles in slow motion for 450 ms before Victory and Defeat loop. Reduced motion skips the delay. Rematch returns to skin selection. The arena requires WebGL and the thumb model. Play waits for loading to finish. Save art/thumb.blend in Blender, then run `npm run export:thumb` on macOS. This reads the saved scene and replaces the game GLB only after checking all nine clips. Keep the action names and 60 fps timing. Run `npm run build` for the preview server and reload the page. The renderer samples clips from simulation ticks, with separate Victory and Defeat loops. Crowd panels use a shared sprite texture. Camera framing, colors and pin poses are provisional.
 
 Run `npm run build` then `npx vite preview apps/client --host 100.72.255.91 --port 4173 --strictPort` for this machine's Tailscale playtest. Chrome emulation at 390 × 844 verified the arena, practice opponent, color switch and local pin. Physical phone performance remains unverified.
 
@@ -71,6 +71,6 @@ Local verification covered simulated loss, reordering and jitter, simultaneous s
 
 ## Main menu and tutorial
 
-Run `npm run dev` to open the main menu. Tutorial appears first until completed or skipped in this browser. It walks through two cumulative seconds of tap scoring, two seconds of pinning with a bot escape halfway through, then escaping a scripted pin and playing a full ten-second match against a beginner bot. The bot escapes the first pin without pausing play. Mack pauses when the player is pinned. Each lesson starts with fresh scores. Skip or finish to return to the menu. Invitation links open the join screen directly.
+Run `npm run dev` to open the main menu. Tutorial appears first until completed or skipped in this browser. It walks through two cumulative seconds of tap scoring, two seconds of pinning with a bot escape halfway through, then escaping a scripted pin and playing a full match against a beginner bot. The bot escapes the first pin without pausing play. Mack pauses when the player is pinned. Each lesson starts with fresh scores. Skip or finish to return to the menu. Invitation links open the join screen directly.
 
 Check with `npm test`, `npm run typecheck` and `npm run build`. The tutorial test exercises the simulated moves. Mobile layout and physical swipe timing still need playtesting.

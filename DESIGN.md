@@ -6,7 +6,7 @@ An original two-player, fighting-game-style thumb wrestling game, primarily on m
 
 ## 2. Confirmed core rules
 
-- Each player independently accumulates scoring time. First to 10 cumulative seconds wins (600 scoring ticks at the planned 60 Hz). Time is not required to be continuous and is never deducted.
+- Each player independently accumulates scoring time. Ten cumulative seconds unlock the finish (600 scoring ticks at the planned 60 Hz). The next slam that pins the opponent wins. Eligibility uses the score before impact. Misses and clashes preserve eligibility. Time is not required to be continuous and is never deducted.
 - A thumb grounded directly on the mat scores while not pinned. The pinner scores while pinning the opponent against the mat; the pinned player does not score. Credit at most one tick per player per simulation tick, never double-credit ground plus pin.
 - Neutral/raised thumbs do not score. Both players may score simultaneously when both are tapping the mat.
 - Tap is a fast downward action. Hold to stay grounded and score; release to lift. Tap cannot initiate a pin.
@@ -52,7 +52,7 @@ At 60 Hz, one tick is approximately 16.67 ms.
 
 | Parameter | Baseline | Notes |
 | --- | ---: | --- |
-| Win score | 600 ticks | Confirmed 10 seconds |
+| Finisher threshold | 600 ticks | Confirmed 10 seconds |
 | Tap startup | 4 ticks | Short provisional classification window |
 | Slam startup | 12 ticks | Measured from committed slam command; revisit for fairness |
 | Missed slam grounded lockout | 24 ticks | About 400 ms; mandatory |
@@ -81,7 +81,7 @@ Use the defaults below to unblock an initial playtest; surface these choices for
 | Clash definition | Same-tick impact only, not a wider timing window | Proposed |
 | Escape credit | Fresh presses of either button; count at most one per tick initially, no auto-repeat | Proposed |
 | Escape outcome | Both return to neutral through short, non-scoring, non-pinnable reset; require fresh action | Proposed |
-| Simultaneous finish | Draw if both reach 600 on same scoring tick; no slot priority | Proposed |
+| Simultaneous finish | Both become eligible at 600. Coincident impacts clash and both retain eligibility | Proposed |
 | Exact same-tick release vs slam impact | Apply valid lift transitions first; an ungrounded target evades | Proposed |
 | Same-tick pin escape vs victory | Resolve completed escape before scoring; no point after escape on that tick | Proposed |
 | Early-release slam that hits | Commit to impact; check pin maintenance on subsequent ticks; minimum duration vs release policy to be tested | Open |
@@ -100,7 +100,7 @@ Show both timers (0–10 seconds) and progress bars, distinct silhouettes/labels
 ## 8. Playtest questions
 
 - Can rapid tapping be baited and punished, or is it dominant?
-- Does holding feel greedy rather than safe? What if both hold until simultaneous victory?
+- Does holding feel greedy rather than safe? What if both hold until both unlock the finish?
 - Is slam startup readable and risky? Is early slam actually punishable?
 - Are gesture classification and release responsive on real phones?
 - Does mashing feel fun, accessible and fair? Does pin duration overpower other scoring?

@@ -10,7 +10,7 @@ Implement one increment at a time. Stop and playtest before expanding scope. Fra
 
 ## Phase 1 — Mobile-playable local Canvas prototype (first milestone)
 
-- Implement deterministic two-player finite-state simulation with 600-tick win threshold, startup/hold/release, missed-slam lockout and continued hold, pin/counter-pin, clashes, mashing escape, simultaneous scoring and result.
+- Implement deterministic two-player finite-state simulation with 600-tick finisher threshold, startup/hold/release, missed-slam lockout and continued hold, pin/counter-pin, clashes, mashing escape, simultaneous scoring and result.
 - Implement complete snapshot/restore/hash API and input history/replay fixture.
 - Configure frame values and escape threshold centrally; lock in provisional tick ordering with tests, not hardcoded unreviewable rules.
 - Canvas2D visualization: raised/grounded/slamming/pinned thumbs, visible startup and forced commitment, pin progress, score time/progress, clear clash and terminal result, reset.

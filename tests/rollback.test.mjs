@@ -22,7 +22,7 @@ for (const latency of [0, 2, 3, 6]) {
         if (i && time%53 === 0) continue;
         const packet = peer.update(() => {
           const tick = history[i].length;
-          const held = tick > 200 ? 1 : (tick+i*17)%65 < 35 ? 1 : (tick+i*17)%65 < 56 ? 2 : 0;
+          const held = tick >= 900 ? (i ? 1 : 2) : tick >= 890 ? 0 : tick > 200 ? 1 : (tick+i*17)%65 < 35 ? 1 : (tick+i*17)%65 < 56 ? 2 : 0;
           const old = history[i].at(-1)?.held ?? 0;
           const input = {held,pressed:held & ~old,released:old & ~held};
           history[i].push(input);
@@ -53,32 +53,35 @@ test('stalls without consuming inputs and rejects conflicting frames', () => {
   assert.throws(()=>peer.receive({first:0,inputs:[{...idle(),held:1}],ack:0}));
 });
 
-test('a late slam reverses a speculative winning tick', () => {
+test('late remote release reverses a speculative winning pin', () => {
   const peer = new Rollback(0);
-  const winTick = delay + 3 + 600;
+  const winTick = delay + 3 + 600 + 5 + 12;
   for (let i=0;i<winTick;i++) {
-    const slam = i>=winTick-12;
+    const tap = i===winTick-6;
     if (i<winTick-5) {
-      peer.receive({first:i,inputs:[slam ? {held:2,pressed:i===winTick-12 ? 2 : 0,released:0} : idle()],ack:i});
+      peer.receive({first:i,inputs:[tap ? {held:1,pressed:1,released:0} : idle()],ack:i});
     }
-    peer.update(()=>({held:1,pressed:i===0 ? 1 : 0,released:0}));
+    peer.update(()=>i<603 ? {held:1,pressed:i===0 ? 1 : 0,released:0} :
+      i<608 ? idle() : {held:2,pressed:i===608 ? 2 : 0,released:0});
   }
   assert.equal(peer.state.result,null);
-  assert.equal(peer.state.players[0].action,'pinned');
-  peer.receive({first:winTick-5,inputs:Array(5).fill({held:2,pressed:0,released:0}),ack:winTick-5});
+  assert.equal(peer.state.players[0].action,'pinning');
+  peer.receive({first:winTick-5,inputs:Array(5).fill(idle()),ack:winTick-5});
   peer.update(idle);
   assert.equal(peer.state.result,null);
+  assert.equal(peer.state.players[0].action,'locked');
 });
 
 test('an unconfirmed winning tick is published only after remote confirmation', () => {
   const peer = new Rollback(0);
-  const winTick = delay + 3 + 600;
+  const winTick = delay + 3 + 600 + 5 + 12;
   for (let i=0;i<winTick;i++) {
-    if (i<winTick-1) peer.receive({first:i,inputs:[idle()],ack:i});
-    peer.update(()=>({held:1,pressed:i===0 ? 1 : 0,released:0}));
+    if (i<winTick-1) peer.receive({first:i,inputs:[i>=winTick-6 ? {held:1,pressed:i===winTick-6 ? 1 : 0,released:0} : idle()],ack:i});
+    peer.update(()=>i<603 ? {held:1,pressed:i===0 ? 1 : 0,released:0} :
+      i<608 ? idle() : {held:2,pressed:i===608 ? 2 : 0,released:0});
   }
   assert.equal(peer.state.result,null);
-  peer.receive({first:winTick-1,inputs:[idle()],ack:winTick-1});
+  peer.receive({first:winTick-1,inputs:[{held:1,pressed:0,released:0}],ack:winTick-1});
   peer.update(idle);
   assert.equal(peer.state.result,'p1');
 });

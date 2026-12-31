@@ -70,6 +70,8 @@ function stadium(scene: T.Scene) {
   };
 }
 
+export const impactDuration = 450;
+
 export async function arena(hud: HTMLCanvasElement) {
   const renderer = new T.WebGLRenderer({antialias:true,alpha:false});
   renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));
@@ -133,9 +135,13 @@ export async function arena(hud: HTMLCanvasElement) {
         }
       });
     });
-    const finished = state.result === 'p1' || state.result === 'p2';
+    const won = state.result === 'p1' || state.result === 'p2';
     const now = performance.now();
-    resultStart = finished ? resultStart ?? now : undefined;
+    resultStart = won ? resultStart ?? now : undefined;
+    const elapsed = resultStart === undefined ? 0 : now - resultStart;
+    const delay = reducedMotion.matches ? 0 : impactDuration;
+    const finished = won && elapsed >= delay;
+    const impact = won && !finished ? elapsed / delay : 0;
     const w = hud.clientWidth, h = hud.clientHeight;
     if (!w || !h) return;
     const pixelRatio = renderer.getPixelRatio();
@@ -159,19 +165,19 @@ export async function arena(hud: HTMLCanvasElement) {
     const teachingFov = Math.max(43, 38 / camera.aspect);
     camera.fov = T.MathUtils.lerp(normalFov, teachingFov, blend);
     camera.updateProjectionMatrix();
-    const resultSeconds = resultStart === undefined ? 0 : (now - resultStart) / 1000;
+    const resultSeconds = Math.max(0, elapsed - delay) / 1000;
     const celebrating = finished && !reducedMotion.matches;
     const orbitPeriod = 18;
     const orbit = celebrating ? resultSeconds * 2 * Math.PI / orbitPeriod : 0;
     const angle = slot * Math.PI + dialogueAngle * blend + orbit;
-    const depth = state.result ? 6.3 : 5.65;
+    const depth = finished ? 6.3 : 5.65 - .35 * Math.sin(Math.PI * impact);
     camera.position.set(
       .48 * Math.cos(angle) + depth * Math.sin(angle),
       2.65 + 1.05 * blend,
       depth * Math.cos(angle) - .48 * Math.sin(angle)
     );
     camera.lookAt(0, 1.33 - .25 * blend, 0);
-    const tick = state.tick;
+    const tick = state.tick + impact * 7;
 
     if (state.players.some(p => p.action === 'locked' && p.remaining > config.lock-4)) {
       camera.position.y += .045*Math.sin(tick*2);
@@ -217,7 +223,7 @@ export async function arena(hud: HTMLCanvasElement) {
         p.action === 'slamming' ? config.slam-p.remaining : p.action === 'clash' ? config.clash-p.remaining : tick;
       action.time = Math.min(frame/config.hz,clip.duration-.0001);
       if (!['tap','tapping','slamming','clash'].includes(pose)) action.time = (tick/config.hz)%clip.duration;
-      if (resultStart !== undefined) {
+      if (finished) {
         action.weight = 1;
         action.time = resultSeconds % clip.duration;
       } else if (p.action === 'reset' && contact > 0) {

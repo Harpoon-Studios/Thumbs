@@ -60,12 +60,30 @@ test('pin freezes victim, escape beats victory and resets both', () => {
   assert.equal(step(s,[none,tap]).players[0].action,'reset');
 });
 
-test('simultaneous finish and terminal state', () => {
+test('both players unlock the finish, clash, then either can win', () => {
   const s = run(start(TAP,TAP),602,tap,tap);
-  assert.equal(s.result,'draw');
+  assert.equal(s.result,null);
   assert.deepEqual(s.players.map(p=>p.score),[600,600]);
-  assert.deepEqual(step(s,[none,none]),s);
-  assert.equal(run(start(TAP),602,tap).result,'p1');
+  const raised = run(s,5,none);
+  const clash = run(step(raised,[press(SLAM),press(SLAM)]),11,slam,slam);
+  assert.equal(clash.result,null);
+  const reset = run(clash,10,none);
+  for (const i of [0,1]) {
+    const inputs = i ? [tap,slam] : [slam,tap];
+    const windup = step(reset,inputs.map(input=>press(input.held)));
+    const won = run(windup,11,...inputs);
+    assert.equal(won.result,i ? 'p2' : 'p1');
+    assert.deepEqual(step(won,[none,none]),won);
+  }
+  const miss = start(SLAM);
+  miss.players[0].score = config.win;
+  const locked = run(miss,11,slam);
+  assert.equal(locked.result,null);
+  assert.equal(locked.players[0].action,'locked');
+  assert.equal(locked.players[0].score,config.win);
+  const impact = start(SLAM,TAP);
+  impact.players[0].score = 599;
+  assert.equal(run(impact,11,slam,tap).result,null);
 });
 
 test('replay, independent snapshots and slot symmetry', () => {
@@ -151,7 +169,7 @@ test('tutorial runs through the bot escape, pauses when pinned, and ends with a 
   state = initial();
   play(TAP, config.tap);
   assert.equal(tutorialSpeed(state), 1);
-  assert.equal(play(TAP, config.win - 1), 'retry');
+  play(TAP, config.win - 1);
   state = initial();
   play(TAP, 1, TAP);
   assert.match(guide.prompt(), /try again/);
@@ -199,7 +217,11 @@ test('tutorial runs through the bot escape, pauses when pinned, and ends with a 
     assert.equal(state.players[0].action, 'raised');
   }
   assert.equal(play(TAP, config.tap + config.win - state.players[0].score - 2), 'continue');
-  assert.equal(play(TAP, 1), 'complete');
+  assert.equal(play(TAP, 1), 'continue');
+  play(0, config.lift + 1);
+  const cycle = 4 * config.hz;
+  play(0, cycle - state.tick % cycle + config.tap);
+  assert.equal(play(SLAM, config.slam), 'complete');
   assert.equal(state.result, 'p1');
   assert.ok(state.players[1].score < config.win / 2);
 });

@@ -1,5 +1,5 @@
 export const config = {
-  version: 1, hz: 60, win: 600, tap: 4, slam: 12, lock: 24,
+  version: 3, hz: 60, win: 600, tap: 4, slam: 12, lock: 24,
   lift: 4, clash: 10, escape: 4, reset: 10, swipe: 24
 };
 export const TAP = 1, SLAM = 2;
@@ -98,6 +98,9 @@ export function step(previous: State, inputs: Pair) {
       if (grounded(target)) {
         enter(attacker, 'pinning');
         enter(target, 'pinned');
+        if (previous.players[index].score >= config.win) {
+          state.result = index === 0 ? 'p1' : 'p2';
+        }
       } else enter(attacker, 'locked', config.lock);
       attacker.queued = queued;
     } else if (players.some((p, i) => p.escape >= config.escape ||
@@ -106,10 +109,8 @@ export function step(previous: State, inputs: Pair) {
     }
   }
   for (const p of players) {
-    if (grounded(p) || p.action === 'pinning') p.score++;
+    if (p.score < config.win && (grounded(p) || p.action === 'pinning')) p.score++;
   }
-  const [a, b] = players.map(p => p.score >= config.win);
-  state.result = a && b ? 'draw' : a ? 'p1' : b ? 'p2' : null;
   state.tick++;
   return state;
 }

@@ -40,7 +40,7 @@ export function tutorial(touch: boolean) {
     ];
     return [
       line('score', `Every second on the mat counts. Lift to pause your clock without losing points.`),
-      line('race', `First to ten seconds total wins! Go get ’em, champ!`)
+      line('race', `Reach ten seconds, then pin your opponent to win! Go get ’em, champ!`)
     ];
   }
 
@@ -130,7 +130,7 @@ export function tutorial(touch: boolean) {
       if (state.players[1].action === 'slamming') message = `Incoming slam! ${release} to dodge.`;
       else if (you.action === 'pinned') message = instruction(state);
       else if (you.action === 'raised' && you.held) message = `${release}, then try again.`;
-      else message = `First to 10 seconds wins. ${hold} to score!`;
+      else message = `Reach 10 seconds, then pin your opponent to win!`;
       return 'continue';
     }
     if (lesson === 2 && !halfway && ticks === config.hz) {
@@ -147,7 +147,7 @@ export function tutorial(touch: boolean) {
       lesson++;
       ticks = 0;
       pinned = false;
-      message = lesson === 4 ? `First to 10 seconds wins. ${hold} to score!` : instruction(initial());
+      message = lesson === 4 ? `Reach 10 seconds, then pin your opponent to win!` : instruction(initial());
       return 'next';
     }
     if (state.result) {

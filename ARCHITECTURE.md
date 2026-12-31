@@ -109,7 +109,7 @@ Use complete, independent snapshots (deep copy/immutable or well-defined byte en
 - State S[n] denotes state immediately before processing tick n; input pair I[n] advances to S[n+1]. Snapshots index accordingly.
 - Gather both inputs and compute allowed transitions from the same prior state. Use explicit pending flags where necessary; resolve impacts simultaneously, not by mutating one player first.
 - Apply startup completion, valid lift and escape decisions according to a deterministic rule; resolve two coincident slam impacts as a clash before single-impact pins. Do not allow both players to be pinned simultaneously.
-- Establish grounded/pinning/pinned states after resolution. Apply exactly one score tick to each eligible player, then evaluate both totals together. Finalize result, cap score if desired, stop gameplay ticks/score after a result.
+- Establish grounded/pinning/pinned states after resolution. Award victory on a pinning slam impact if the attacker began the tick at 600. Apply one score tick to each eligible player below the cap. Finalize result, cap score if desired, stop gameplay ticks/score after a result.
 - Define precise inclusive/exclusive frame boundaries for startup, lockout, lift and resets. Define release and escape ordering consistently with DESIGN.md provisional conventions.
 - State machine should explicitly model lockout and hold transitions, pin maintenance, reset and no inherited action while resetting. A pin supersedes old grounded actions. On completion of reset, require a fresh command.
 - The rules apply identically when players are swapped. Do not break a tie using local identity, arrival order, timestamp or slot index.
